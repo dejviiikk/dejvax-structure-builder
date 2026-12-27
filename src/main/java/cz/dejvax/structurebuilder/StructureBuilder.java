@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import cz.dejvax.structurebuilder.data.Protections;
 import cz.dejvax.structurebuilder.net.ViewPayload;
+import cz.dejvax.structurebuilder.net.EditorAction;
 import cz.dejvax.structurebuilder.placement.BuilderService;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -27,11 +28,38 @@ import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
 
 public final class StructureBuilder implements ModInitializer {
     public static final String MOD_ID = "dejvax_structure_builder";
-    private final Map<MinecraftServer, BuilderService> services = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, BuilderService> services = new IdentityHashMap<>();
+    public static BuilderService service(MinecraftServer server) { return services.get(server); }
+    public static void editor(ServerPlayer player,String action,String arguments) {
+        LoggerFactory.getLogger(MOD_ID).debug("Editor action: {}",action);
+        try {
+            if(!player.isCreative() || !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                throw new IllegalArgumentException("Creative mode and operator permission (level 2) are required.");
+            BuilderService service=services.get(player.level().getServer());
+            if(service==null) throw new IllegalStateException("Structure data unavailable; check the server log.");
+            service.editorAction(player,action,arguments);
+        } catch(Exception e) {
+            var message=BuilderService.message("error");message.putString("text",Objects.toString(e.getMessage(),"Editor action failed."));BuilderService.send(player,message);
+            BuilderService.tell(player,Objects.toString(e.getMessage(),"Editor action failed."));
+            if(!(e instanceof IllegalArgumentException)) LoggerFactory.getLogger(MOD_ID).error("Editor action failed",e);
+        }
+    }
     @FunctionalInterface private interface Action { void run(BuilderService service, ServerPlayer player, CommandContext<CommandSourceStack> context) throws Exception; }
 
     @Override public void onInitialize() {
+        BuilderItems.initialize();
         PayloadTypeRegistry.clientboundPlay().register(ViewPayload.TYPE, ViewPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(EditorAction.TYPE,EditorAction.CODEC);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(EditorAction.TYPE,(packet,context)->editor(context.player(),packet.action(),packet.arguments()));
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player,level,hand,hit)->{
+            if(!player.getItemInHand(hand).is(BuilderItems.TOOL))return net.minecraft.world.InteractionResult.PASS;
+            if(player instanceof ServerPlayer p) {
+                var service=services.get(p.level().getServer());
+                if(service!=null && !p.isShiftKeyDown() && service.picking(p)) editor(p,"pick",hit.getBlockPos().getX()+" "+hit.getBlockPos().getY()+" "+hit.getBlockPos().getZ()+" "+hit.getDirection().getName());
+                else editor(p,"home","");
+            }
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             try { services.put(server, new BuilderService(server)); }
             catch (Exception e) { LoggerFactory.getLogger(MOD_ID).error("Cannot initialize structure data. Builder commands disabled.", e); }
@@ -105,7 +133,7 @@ public final class StructureBuilder implements ModInitializer {
     private int execute(CommandContext<CommandSourceStack> context, Action action) {
         try {
             ServerPlayer player = context.getSource().getPlayerOrException();
-            if (!player.isCreative()) throw new IllegalArgumentException("ALPHA requires Creative mode and operator permission (level 2).");
+            if (!player.isCreative()) throw new IllegalArgumentException("BETA requires Creative mode and operator permission (level 2).");
             BuilderService service = services.get(context.getSource().getServer());
             if (service == null) throw new IllegalStateException("Builder data failed to load; check the server log.");
             action.run(service, player, context); return 1;
@@ -116,7 +144,7 @@ public final class StructureBuilder implements ModInitializer {
         }
     }
     private static void help(ServerPlayer player) {
-        for (String line : List.of("Dejvax Structure Builder 0.2.0 ALPHA — Procedural Building Generator",
+        for (String line : List.of("Dejvax Structure Builder 0.3.0 BETA — Visual Structure Editor",
                 "/dsb generator | generate [type width length floors roof windows palette entrance garage facade style seed]",
                 "/dsb setting <key> <value> | variant 1|2|3 | keep <id> <category>",
                 "/dsb pos1 | pos2 — select corners at your feet", "/dsb save <id> <category> | import <file.nbt> <id> <category>",

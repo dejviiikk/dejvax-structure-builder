@@ -20,7 +20,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.*;
 
 public final class StructureBuilderClient implements ClientModInitializer {
-    public record Voxel(BlockPos pos, int status) {}
+    public record Voxel(BlockPos pos, int status, net.minecraft.world.level.block.state.BlockState state) {}
     public record Preview(String id, String token, String dimension, BlockPos min, BlockPos max,
                           String mode, int rotation, int changes, int blockers, long expires, List<Voxel> voxels, boolean ready) {
         public boolean valid() { return ready && changes > 0 && blockers == 0 && System.currentTimeMillis() <= expires; }
@@ -28,18 +28,20 @@ public final class StructureBuilderClient implements ClientModInitializer {
     public static volatile Preview preview;
     public static boolean generatedPreview;
     public static int selectedVariant;
+    public static String editorError="",pickMode="";
     private static List<CompoundTag> entries = List.of();
     private KeyMapping open;
 
     @Override public void onInitializeClient() {
+        ClientUpdateChecker.initialize();
+        TexturedPreview.initialize();
         open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dejvax_structure_builder.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_B,
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath("dejvax_structure_builder", "builder"))));
         ClientPlayNetworking.registerGlobalReceiver(ViewPayload.TYPE, (payload, context) -> context.client().execute(() -> receive(payload.data())));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { preview = null; generatedPreview=false; selectedVariant=0; entries = List.of(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.consumeClick()) if (client.player != null && client.gui.screen() == null) {
-                if (preview != null && System.currentTimeMillis() <= preview.expires) client.gui.setScreen(new BuilderScreens.Controls());
-                else command("dsb catalog");
+                request("home");
             }
         });
         LevelRenderEvents.BEFORE_GIZMOS.register(context -> {
@@ -48,8 +50,9 @@ public final class StructureBuilderClient implements ClientModInitializer {
             // Only immutable packet data crosses into the render phase.
             try (var ignored = context.levelRenderer().collectPerFrameRenderThreadGizmos()) {
                 for (Voxel voxel : snapshot.voxels) {
+                    if(voxel.status==0||voxel.status==4)continue;
                     int color = switch (voxel.status) { case 1 -> 0xffffb347; case 2 -> 0xffff5d73; case 3 -> 0xff65c9ff; default -> 0xff58e4b7; };
-                    Gizmos.cuboid(new AABB(voxel.pos).deflate(0.012), GizmoStyle.strokeAndFill(color, 1.0f, (color & 0x00ffffff) | 0x30000000));
+                    Gizmos.cuboid(new AABB(voxel.pos).deflate(0.012), GizmoStyle.strokeAndFill(color, 1.5f, (color & 0x00ffffff) | 0x20000000));
                 }
                 Gizmos.cuboid(new AABB(snapshot.min.getX(), snapshot.min.getY(), snapshot.min.getZ(), snapshot.max.getX() + 1, snapshot.max.getY() + 1, snapshot.max.getZ() + 1), GizmoStyle.stroke(snapshot.blockers == 0 ? 0xff58e4b7 : 0xffff5d73, 2.5f));
             }
@@ -63,6 +66,10 @@ public final class StructureBuilderClient implements ClientModInitializer {
     private static void receive(CompoundTag tag) {
         Minecraft client = Minecraft.getInstance();
         switch (tag.getStringOr("type", "")) {
+            case "home" -> {pickMode=tag.getStringOr("picking","");client.gui.setScreen(new EditorScreens.Home(tag));}
+            case "history" -> client.gui.setScreen(new EditorScreens.History(tag));
+            case "error" -> editorError=tag.getStringOr("text","");
+            case "picking" -> {pickMode=tag.getStringOr("mode","");client.gui.setScreen(null);}
             case "generator" -> client.gui.setScreen(new GeneratorScreen(tag));
             case "catalog" -> {
                 ListTag list = tag.getListOrEmpty("entries"); List<CompoundTag> result = new ArrayList<>();
@@ -81,23 +88,25 @@ public final class StructureBuilderClient implements ClientModInitializer {
                 Preview old = preview;
                 if (old == null || !old.token.equals(tag.getStringOr("token", ""))) return;
                 int[] values = tag.getIntArray("values").orElse(new int[0]);
-                if (values.length % 4 != 0 || values.length > 4096 || old.voxels.size() + values.length / 4 > 32_768) return;
+                if (values.length % 5 != 0 || values.length > 5120 || old.voxels.size() + values.length / 5 > 32_768) return;
                 List<Voxel> voxels = new ArrayList<>(old.voxels);
-                for (int i = 0; i < values.length; i += 4) voxels.add(new Voxel(new BlockPos(values[i], values[i + 1], values[i + 2]), values[i + 3]));
+                for (int i = 0; i < values.length; i += 5) voxels.add(new Voxel(new BlockPos(values[i], values[i + 1], values[i + 2]), values[i + 3], net.minecraft.world.level.block.Block.stateById(values[i+4])));
                 preview = new Preview(old.id, old.token, old.dimension, old.min, old.max, old.mode, old.rotation, old.changes, old.blockers, old.expires, List.copyOf(voxels), false);
             }
             case "ready" -> {
                 Preview old = preview;
                 if (old != null && old.token.equals(tag.getStringOr("token", ""))) preview = new Preview(old.id, old.token, old.dimension, old.min, old.max, old.mode, old.rotation, old.changes, old.blockers, old.expires, old.voxels, true);
             }
-            case "controls" -> { if (preview != null) client.gui.setScreen(new BuilderScreens.Controls()); }
+            case "controls" -> {pickMode=""; if (preview != null) client.gui.setScreen(new BuilderScreens.Controls()); }
             case "clear" -> preview = null;
             default -> { }
         }
     }
-    public static void command(String command) {
-        var client = Minecraft.getInstance();
-        if (client.getConnection() != null) client.getConnection().sendCommand(command);
+    public static void request(String operation) {
+        editorError="";
+        if(!ClientPlayNetworking.canSend(cz.dejvax.structurebuilder.net.EditorAction.TYPE)){editorError="Structure Builder is not available on this server.";return;}
+        int split=operation.indexOf(' ');
+        ClientPlayNetworking.send(new cz.dejvax.structurebuilder.net.EditorAction(split<0?operation:operation.substring(0,split),split<0?"":operation.substring(split+1)));
     }
     public static Component tr(String key, Object... args) { return Component.translatable("ui.dejvax_structure_builder." + key, args); }
 }

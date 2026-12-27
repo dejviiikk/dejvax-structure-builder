@@ -30,6 +30,13 @@ public final class BuildingValidator {
                 if(d[1]!=0 && !(at.apply(p).is(Blocks.LADDER) && at.apply(next).is(Blocks.LADDER))) continue;
                 if(walkable(next,size,at)&&reached.add(next)) queue.add(next);
             }
+            for(int[] horizontal:new int[][]{{1,0},{-1,0},{0,1},{0,-1}})for(int dy:new int[]{-1,1}){
+                var next=add(p,horizontal[0],dy,horizontal[1]);
+                boolean stairs=at.apply(add(p,0,-1,0)).getBlock() instanceof StairBlock || at.apply(add(next,0,-1,0)).getBlock() instanceof StairBlock;
+                // Ascending also needs head clearance above the lower standing position.
+                var lowerPosition=dy>0?p:next;
+                if(stairs && passable(at.apply(add(lowerPosition,0,2,0))) && walkable(next,size,at)&&reached.add(next))queue.add(next);
+            }
         }
         for(var landing:building.landings()) if(!reached.contains(landing)) fail("An upper floor or main circulation route is inaccessible.");
         for(int f=0;f<building.settings().floors();f++) {
@@ -48,7 +55,7 @@ public final class BuildingValidator {
                 if(size.contains(next)&&!at.apply(next).isAir()&&connected.add(next)) queue.add(next);
             }
         }
-        if(connected.size()!=blocks.values().stream().filter(b->!b.isAir()).count()) fail("Disconnected structural elements.");
+        if(connected.size()!=blocks.values().stream().filter(b->!b.isAir()).count()) fail("Disconnected structural elements: "+blocks.entrySet().stream().filter(e->!e.getValue().isAir()&&!connected.contains(e.getKey())).limit(4).toList());
     }
     private static boolean walkable(Geometry.Point p,Geometry.Size size,java.util.function.Function<Geometry.Point,BlockState> at) {
         if(!size.contains(p)||!size.contains(add(p,0,1,0))||p.y()==0) return false;

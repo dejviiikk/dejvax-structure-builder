@@ -51,6 +51,9 @@ public final class BuilderService {
         public List<BuildingGenerator.Building> variants = List.of();
         public int selectedVariant;
         private int lastGeneration = -100;
+        public String pickMode="";
+        private int requestTick=-1, requestCount;
+        private boolean editorDriven;
         private int lastPreview = -100;
     }
     public record Plan(String dimension, List<Change> changes, List<Change> clearance, int blockers, String token, int expires) {}
@@ -74,6 +77,80 @@ public final class BuilderService {
     }
     public static String dimension(ServerLevel level) { return level.dimension().identifier().toString(); }
     public Session session(ServerPlayer player) { return sessions.computeIfAbsent(player.getUUID(), id -> new Session()); }
+    public boolean picking(ServerPlayer player) { return !session(player).pickMode.isEmpty(); }
+    public void editorAction(ServerPlayer player,String action,String arguments) throws Exception {
+        Session s=session(player);
+        if(s.requestTick!=server.getTickCount()){s.requestTick=server.getTickCount();s.requestCount=0;}
+        if(++s.requestCount>8)throw new IllegalArgumentException("Too many editor requests. Please wait.");
+        String[] parts=arguments.isBlank()?new String[0]:arguments.trim().split("\\s+");
+        s.editorDriven=true;
+        try {switch(action) {
+            case "home" -> open(player);
+            case "catalog" -> catalog(player,arguments,"");
+            case "generator" -> generatorMenu(player);
+            case "generate" -> {if(arguments.isBlank())generate(player);else generate(player,arguments);}
+            case "preview" -> {require(parts,1);preview(player,parts[0]);}
+            case "materials" -> {require(parts,1);materials(player,parts[0]);}
+            case "variant" -> {require(parts,1);chooseVariant(player,Integer.parseInt(parts[0]));}
+            case "keep" -> {require(parts,2);keepGenerated(player,parts[0],parts[1]);open(player);}
+            case "save" -> {require(parts,2);capture(player,parts[0],parts[1]);open(player);}
+            case "import" -> {require(parts,3);idle();catalog.importFile(server,parts[0],parts[1],parts[2]);catalog(player,"","");}
+            case "rotate" -> rotate(player);
+            case "move" -> {require(parts,3);int x=Integer.parseInt(parts[0]),y=Integer.parseInt(parts[1]),z=Integer.parseInt(parts[2]);if(Math.abs((long)x)>128||Math.abs((long)y)>128||Math.abs((long)z)>128)throw new IllegalArgumentException("Move limit: 128 blocks per axis.");move(player,x,y,z);}
+            case "position" -> {require(parts,3);position(player,new BlockPos(Integer.parseInt(parts[0]),Integer.parseInt(parts[1]),Integer.parseInt(parts[2])));}
+            case "height" -> {require(parts,1);move(player,0,Integer.parseInt(parts[0]),0);}
+            case "mode" -> mode(player,arguments);
+            case "refresh" -> refresh(player);
+            case "controls" -> controls(player);
+            case "confirm" -> {require(parts,1);confirm(player,parts[0]);}
+            case "cancel" -> {cancel(player);s.pickMode="";open(player);}
+            case "undo" -> {undo(player,false);historyMenu(player);}
+            case "redo" -> {undo(player,true);historyMenu(player);}
+            case "recover" -> {recover(player);historyMenu(player);}
+            case "history" -> historyMenu(player);
+            case "limit" -> {if(!Set.of("selection","clear").contains(arguments))throw new IllegalArgumentException("Invalid area mode.");setLimit(player,arguments.equals("selection"));open(player);}
+            case "arm" -> {
+                idle();if(!Set.of("position","pos1","pos2").contains(arguments))throw new IllegalArgumentException("Invalid selection mode.");
+                if(arguments.equals("position"))previewSession(player);
+                s.pickMode=arguments;var tag=message("picking");tag.putString("mode",arguments);send(player,tag);
+            }
+            case "pick" -> {
+                require(parts,4);
+                if(s.pickMode.isEmpty() || !player.getMainHandItem().is(cz.dejvax.structurebuilder.BuilderItems.TOOL) && !player.getOffhandItem().is(cz.dejvax.structurebuilder.BuilderItems.TOOL))throw new IllegalArgumentException("Select with Structure Builder Tool.");
+                BlockPos hit=new BlockPos(Integer.parseInt(parts[0]),Integer.parseInt(parts[1]),Integer.parseInt(parts[2]));
+                if(hit.distToCenterSqr(player.getEyePosition())>64)throw new IllegalArgumentException("Selected block is out of reach.");
+                var ray=player.pick(8,0,false);
+                if(!(ray instanceof net.minecraft.world.phys.BlockHitResult actual)||!actual.getBlockPos().equals(hit)||!actual.getDirection().getName().equals(parts[3]))throw new IllegalArgumentException("Select a visible block.");
+                String mode=s.pickMode;
+                if(mode.equals("position")){position(player,hit.relative(actual.getDirection()));s.pickMode="";controls(player);}
+                else {
+                    String dim=dimension(player.level());if(!dim.equals(s.selectionDimension)){s.first=null;s.second=null;}
+                    s.selectionDimension=dim;
+                    if(mode.equals("pos1"))s.first=hit.immutable();else s.second=hit.immutable();
+                    s.pickMode="";open(player);
+                }
+            }
+            default -> throw new IllegalArgumentException("Unknown editor operation.");
+        }}finally{s.editorDriven=false;}
+    }
+    private static void require(String[] args,int count){if(args.length!=count)throw new IllegalArgumentException("Invalid editor parameters.");}
+    public void open(ServerPlayer player) {
+        Session s=session(player);var tag=message("home");tag.putBoolean("preview",s.structure!=null&&dimension(player.level()).equals(s.dimension));
+        tag.putInt("variants",s.variants.size());tag.putString("pos1",s.first==null?"—":s.first.toShortString());tag.putString("pos2",s.second==null?"—":s.second.toShortString());
+        tag.putBoolean("limited",s.limit!=null);tag.putString("picking",s.pickMode);send(player,tag);
+    }
+    public void position(ServerPlayer player,BlockPos origin) {
+        idle();Session s=previewSession(player);checkPreviewRate(s);
+        if(Math.abs((long)origin.getX())>29_999_000||Math.abs((long)origin.getZ())>29_999_000||!player.level().isInsideBuildHeight(origin))throw new IllegalArgumentException("Position outside world bounds.");
+        s.origin=origin.immutable();refresh(player);
+    }
+    public void historyMenu(ServerPlayer player) {
+        var h=history(player.getUUID());var tag=message("history");var undo=new ListTag();var redo=new ListTag();
+        for(Edit edit:h.undo){var entry=new CompoundTag();entry.putString("dimension",edit.dimension);entry.putInt("blocks",edit.changes.size());undo.add(entry);}
+        for(Edit edit:h.redo){var entry=new CompoundTag();entry.putString("dimension",edit.dimension);entry.putInt("blocks",edit.changes.size());redo.add(entry);}
+        tag.put("undo",undo);tag.put("redo",redo);tag.putBoolean("busy",job!=null);
+        tag.putBoolean("recovery",Files.exists(journal(player.getUUID()))||Files.exists(lastJournal(player.getUUID())));send(player,tag);
+    }
     public void forget(ServerPlayer player) {
         sessions.remove(player.getUUID());
         // A running batch stops on the next tick and retains a recovery journal.
@@ -112,7 +189,7 @@ public final class BuilderService {
     public void catalog(ServerPlayer player, String query, String category) {
         ListTag entries = new ListTag(); catalog.search(query, category).forEach(entry -> { entry.remove("materials"); entries.add(entry); });
         CompoundTag tag = message("catalog"); tag.put("entries", entries); send(player, tag);
-        tell(player, "Catalog: " + entries.size() + " structures. /dsb preview <id> or use the catalog window.");
+        hint(player, "Catalog: " + entries.size() + " structures. /dsb preview <id> or use the catalog window.");
     }
     public void materials(ServerPlayer player, String id) throws IOException {
         StructureData data = catalog.load(id);
@@ -130,7 +207,7 @@ public final class BuilderService {
     }
     public void generatorMenu(ServerPlayer player) {
         Session s=session(player); CompoundTag tag=message("generator");
-        for(String key:BuildingSettings.KEYS) tag.putString(key,s.generatorSettings.value(key));
+        for(String key:BuildingSettings.KEYS) tag.putString(key.equals("type")?"buildingType":key,s.generatorSettings.value(key));
         tag.putInt("variants",s.variants.size()); tag.putInt("selected",s.selectedVariant); send(player,tag);
     }
     public void configureGenerator(ServerPlayer player,String key,String value) {
@@ -147,7 +224,7 @@ public final class BuilderService {
         for(int variant=1;variant<=3;variant++) generated.add(BuildingGenerator.generate(s.generatorSettings,variant));
         s.variants=List.copyOf(generated); s.selectedVariant=0;
         chooseVariant(player,1);
-        tell(player,"Generated 3 validated variants. /dsb variant 1|2|3 to compare, /dsb keep <id> <category> to save.");
+        hint(player,"Generated 3 validated variants. /dsb variant 1|2|3 to compare, /dsb keep <id> <category> to save.");
     }
     public void generate(ServerPlayer player,String arguments) {
         idle(); BuildingSettings settings=BuildingSettings.parse(arguments);
@@ -206,17 +283,17 @@ public final class BuilderService {
             if (entry.state().is(Blocks.STRUCTURE_VOID) || entry.state().isAir() && !s.mode.equals("carve") && !generated) continue;
             BlockPos pos = s.origin.offset(StructureData.pos(Geometry.rotate(entry.pos(), s.structure.size(), s.turns)));
             if (!level.isInsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos) || !level.hasChunkAt(pos)) {
-                blockers++; markers.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), 2}); continue;
+                blockers++; markers.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), 2, Block.getId(entry.state().rotate(rotation))}); continue;
             }
             Snapshot before = Snapshot.capture(level, pos);
             if(generated && entry.state().isAir() && !s.mode.equals("carve")) {
                 // Generated empty space is a requirement, not permission to silently carve the world.
                 clearance.add(new Change(pos,before,before));
-                if(!before.state().isAir() || protections.contains(s.dimension,pos)) {blockers++;markers.add(new int[]{pos.getX(),pos.getY(),pos.getZ(),2});}
+                if(!before.state().isAir() || protections.contains(s.dimension,pos)) {blockers++;markers.add(new int[]{pos.getX(),pos.getY(),pos.getZ(),2,0});}
                 continue;
             }
             Snapshot after = new Snapshot(entry.state().rotate(rotation), entry.nbt()).at(pos);
-            if (before.equals(after)) continue;
+            if (before.equals(after)) { if(!after.state().isAir())markers.add(new int[]{pos.getX(),pos.getY(),pos.getZ(),4,Block.getId(after.state())}); continue; }
             boolean invalidEntity = false;
             if (after.nbt() != null) {
                 BlockEntity entity = BlockEntity.loadStatic(pos, after.state(), after.nbt(), level.registryAccess());
@@ -227,7 +304,7 @@ public final class BuilderService {
             boolean blocked = !fits || invalidEntity || protectedBlock || collision && s.mode.equals("safe");
             if (blocked) blockers++;
             changes.add(new Change(pos, before, after));
-            markers.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), blocked ? 2 : collision ? 1 : after.state().isAir() ? 3 : 0});
+            markers.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), blocked ? 2 : collision ? 1 : after.state().isAir() ? 3 : 0, Block.getId(after.state())});
         }
         String token = UUID.randomUUID().toString().substring(0, 8);
         s.plan = new Plan(s.dimension, List.copyOf(changes), List.copyOf(clearance), blockers, token, server.getTickCount() + PREVIEW_TTL);
@@ -238,13 +315,13 @@ public final class BuilderService {
         Protections.putPos(start, "min", s.origin); Protections.putPos(start, "max", max); send(player, start);
         for (int offset = 0; offset < markers.size(); offset += 1024) {
             CompoundTag chunk = message("voxels"); chunk.putString("token", token);
-            int count = Math.min(1024, markers.size() - offset); int[] values = new int[count * 4];
-            for (int i = 0; i < count; i++) System.arraycopy(markers.get(offset + i), 0, values, i * 4, 4);
+            int count = Math.min(1024, markers.size() - offset); int[] values = new int[count * 5];
+            for (int i = 0; i < count; i++) System.arraycopy(markers.get(offset + i), 0, values, i * 5, 5);
             chunk.putIntArray("values", values); send(player, chunk);
         }
         CompoundTag ready = message("ready"); ready.putString("token", token); send(player, ready);
-        tell(player, s.structure.id() + ": " + changes.size() + " changes, " + blockers + " blockers. Rotation " + s.turns * 90 + "°, mode " + s.mode + ".");
-        tell(player, "Confirm within 60 seconds: /dsb confirm " + token + " | /dsb controls | /dsb cancel");
+        hint(player, s.structure.id() + ": " + changes.size() + " changes, " + blockers + " blockers. Rotation " + s.turns * 90 + "°, mode " + s.mode + ".");
+        hint(player, "Confirm within 60 seconds: /dsb confirm " + token + " | /dsb controls | /dsb cancel");
     }
     private void checkPreviewRate(Session s) {
         if (server.getTickCount() - s.lastPreview < 2) throw new IllegalArgumentException("Wait a moment before updating the preview.");
@@ -364,7 +441,7 @@ public final class BuilderService {
             if (!job.owner.equals(player.getUUID())) throw new IllegalArgumentException("Only the batch owner may cancel it.");
             stop("Batch cancelled. Use /dsb recover to revert applied blocks.");
         }
-        Session s = session(player); s.structure = null; s.plan = null; clearPreview(player); tell(player, "Preview cancelled.");
+        Session s = session(player); s.structure = null; s.plan = null;s.pickMode=""; clearPreview(player); tell(player, "Preview cancelled.");
     }
     public void recover(ServerPlayer player) throws IOException {
         idle(); Path path = journal(player.getUUID());
@@ -397,4 +474,5 @@ public final class BuilderService {
     public static CompoundTag message(String type) { CompoundTag tag = new CompoundTag(); tag.putString("type", type); return tag; }
     public static void send(ServerPlayer player, CompoundTag tag) { if (ServerPlayNetworking.canSend(player, ViewPayload.TYPE)) ServerPlayNetworking.send(player, new ViewPayload(tag)); }
     public static void tell(ServerPlayer player, String text) { player.sendSystemMessage(Component.literal("[Dejvax] " + text)); }
+    private void hint(ServerPlayer player,String text){if(!session(player).editorDriven)tell(player,text);}
 }
