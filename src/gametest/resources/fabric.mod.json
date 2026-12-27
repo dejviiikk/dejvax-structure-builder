@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "dejvax-structure-builder-test",
+  "version": "1.0.0",
+  "name": "Dejvax Structure Builder Tests",
+  "environment": "*",
+  "entrypoints": { "fabric-gametest": ["cz.dejvax.structurebuilder.BuilderGameTests"] },
+  "depends": { "dejvax_structure_builder": "*", "fabric-gametest-api-v1": "*" }
+}

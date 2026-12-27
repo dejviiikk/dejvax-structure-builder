@@ -1,0 +1,15 @@
+.gradle/
+build/
+run/
+out/
+.idea/
+*.iml
+.vscode/
+*.log
+.env
+*.jfr
+.dev/
+logs/
+mods/
+.fabric/
+crash-reports/
