@@ -26,6 +26,8 @@ public final class StructureBuilderClient implements ClientModInitializer {
         public boolean valid() { return ready && changes > 0 && blockers == 0 && System.currentTimeMillis() <= expires; }
     }
     public static volatile Preview preview;
+    public static boolean generatedPreview;
+    public static int selectedVariant;
     private static List<CompoundTag> entries = List.of();
     private KeyMapping open;
 
@@ -33,7 +35,7 @@ public final class StructureBuilderClient implements ClientModInitializer {
         open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dejvax_structure_builder.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_B,
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath("dejvax_structure_builder", "builder"))));
         ClientPlayNetworking.registerGlobalReceiver(ViewPayload.TYPE, (payload, context) -> context.client().execute(() -> receive(payload.data())));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { preview = null; entries = List.of(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { preview = null; generatedPreview=false; selectedVariant=0; entries = List.of(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.consumeClick()) if (client.player != null && client.gui.screen() == null) {
                 if (preview != null && System.currentTimeMillis() <= preview.expires) client.gui.setScreen(new BuilderScreens.Controls());
@@ -61,6 +63,7 @@ public final class StructureBuilderClient implements ClientModInitializer {
     private static void receive(CompoundTag tag) {
         Minecraft client = Minecraft.getInstance();
         switch (tag.getStringOr("type", "")) {
+            case "generator" -> client.gui.setScreen(new GeneratorScreen(tag));
             case "catalog" -> {
                 ListTag list = tag.getListOrEmpty("entries"); List<CompoundTag> result = new ArrayList<>();
                 for (int i = 0; i < Math.min(256, list.size()); i++) result.add(list.getCompoundOrEmpty(i));
@@ -68,6 +71,7 @@ public final class StructureBuilderClient implements ClientModInitializer {
             }
             case "materials" -> client.gui.setScreen(new BuilderScreens.Materials(tag.getCompoundOrEmpty("entry"), client.gui.screen()));
             case "preview" -> {
+                generatedPreview=tag.getBooleanOr("generated",false);selectedVariant=tag.getIntOr("variant",0);
                 preview = new Preview(tag.getStringOr("id", ""), tag.getStringOr("token", ""), tag.getStringOr("dimension", ""),
                         Protections.readPos(tag, "min"), Protections.readPos(tag, "max"), tag.getStringOr("mode", "safe"),
                         tag.getIntOr("rotation", 0), tag.getIntOr("changes", 0), tag.getIntOr("blockers", 0),

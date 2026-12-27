@@ -3,7 +3,7 @@
   "id": "dejvax_structure_builder",
   "version": "${version}",
   "name": "Dejvax Structure Builder",
-  "description": "Smart Structure Placement: capture, catalogue, preview and safely place Minecraft structures.",
+  "description": "Procedural Building Generator: generate six building types, compare variants, catalogue, preview and safely place Minecraft structures.",
   "authors": ["Dejvax"],
   "environment": "*",
   "entrypoints": {

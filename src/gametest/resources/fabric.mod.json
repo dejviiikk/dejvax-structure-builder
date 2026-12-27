@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "name": "Dejvax Structure Builder Tests",
   "environment": "*",
-  "entrypoints": { "fabric-gametest": ["cz.dejvax.structurebuilder.BuilderGameTests"] },
+  "entrypoints": { "fabric-gametest": ["cz.dejvax.structurebuilder.BuilderGameTests", "cz.dejvax.structurebuilder.GeneratorGameTests"] },
   "depends": { "dejvax_structure_builder": "*", "fabric-gametest-api-v1": "*" }
 }

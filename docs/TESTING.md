@@ -1,10 +1,15 @@
-# Ověření 0.1.0 ALPHA
+# Ověření 0.2.0 ALPHA
 
 ## Automatizované kontroly
 
 `gradlew build` spouští JUnit a Fabric GameTests v Minecraftu 26.3 na Javě 25.
 
 JUnit ověřuje:
+
+- všech šest typů generovaných budov, tři odlišné opakovatelné varianty a přetrvání parametrů v NBT;
+- matice střech, všech čtyř stran vchodu, obou garáží, stylů, fasád a minimálních půdorysů;
+- 60 dalších deterministických kombinací parametrů;
+- odmítnutí poškozených základů, rozbitých dveří, zablokovaného patra a příliš velkých/neplatných parametrů;
 
 - všechny rotace nesymetrických rozměrů, jedinečnost souřadnic a inverzi;
 - hranice objemu, délku stran a přetečení souřadnic;
@@ -17,6 +22,11 @@ JUnit ověřuje:
 
 Serverové GameTests ověřují:
 
+- generování a přepnutí varianty, neplatnost starého potvrzovacího tokenu, uložení parametrů a skutečné položení celé vybrané varianty;
+- Undo/Redo generované budovy;
+- překážky v interiéru, nedostatečnou vybranou oblast a vchod zablokovaný po náhledu;
+- zastavení dávky při pozdější překážce v požadovaném volném prostoru a obnovu bez smazání této cizí změny;
+
 - obnovení inventáře truhly bez vysypání předmětů;
 - potvrzení konkrétního tokenu, skutečné položení, Undo a Redo;
 - zkopírování inventáře truhly přes položení, Undo a Redo bez vysypání předmětů;
@@ -28,6 +38,11 @@ Serverové GameTests ověřují:
 ## Ruční kontrola klienta před veřejným vydáním
 
 Tyto scénáře jsou kontrolní seznam, nikoliv tvrzení, že již proběhly:
+
+- V katalogu otevřít generátor; projít obě stránky, nápovědy povolených hodnot a hlášení neplatných nastavení.
+- Pro všech šest typů porovnat tři varianty, ponechat jednu v katalogu, restartovat svět a znovu ji načíst.
+- Prohlédnout všechny střechy, styly, levý/pravý vjezd a všechny strany vchodu; ověřit praktický průchod dveřmi a lezení do všech pater.
+- Ověřit napojení chodníku na konkrétní terén, malé GUI měřítko a dlouhé české názvy.
 
 1. Čistý Fabric 26.3 profil s Fabric API 0.170.0+26.3, nový Creative svět s příkazy.
 2. Uložit nesymetrický dům se schody, dveřmi, truhlou a inventářem; po restartu najít v katalogu.

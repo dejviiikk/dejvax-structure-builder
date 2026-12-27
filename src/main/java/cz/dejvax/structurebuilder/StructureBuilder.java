@@ -43,6 +43,15 @@ public final class StructureBuilder implements ModInitializer {
             var root = literal("dsb").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
             root.executes(c -> execute(c, (s, p, ctx) -> help(p)));
             root.then(literal("help").executes(c -> execute(c, (s, p, ctx) -> help(p))));
+            root.then(literal("generator").executes(c -> execute(c,(s,p,ctx)->s.generatorMenu(p))));
+            root.then(literal("generate").executes(c -> execute(c,(s,p,ctx)->s.generate(p)))
+                    .then(argument("parameters",StringArgumentType.greedyString()).executes(c -> execute(c,(s,p,ctx)->s.generate(p,getString(ctx,"parameters"))))));
+            root.then(literal("setting").then(argument("key",StringArgumentType.word())
+                    .suggests((c,b)->SharedSuggestionProvider.suggest(cz.dejvax.structurebuilder.generator.BuildingSettings.KEYS,b))
+                    .then(argument("value",StringArgumentType.word()).executes(c -> execute(c,(s,p,ctx)->s.configureGenerator(p,getString(ctx,"key"),getString(ctx,"value")))))));
+            root.then(literal("variant").then(argument("number",IntegerArgumentType.integer(1,3)).executes(c -> execute(c,(s,p,ctx)->s.chooseVariant(p,getInteger(ctx,"number"))))));
+            root.then(literal("keep").then(argument("id",StringArgumentType.word()).then(argument("category",StringArgumentType.word())
+                    .executes(c -> execute(c,(s,p,ctx)->s.keepGenerated(p,getString(ctx,"id"),getString(ctx,"category")))))));
             root.then(literal("pos1").executes(c -> execute(c, (s, p, ctx) -> s.select(p, true))));
             root.then(literal("pos2").executes(c -> execute(c, (s, p, ctx) -> s.select(p, false))));
             root.then(literal("save").then(argument("id", StringArgumentType.word()).then(argument("category", StringArgumentType.word())
@@ -107,7 +116,9 @@ public final class StructureBuilder implements ModInitializer {
         }
     }
     private static void help(ServerPlayer player) {
-        for (String line : List.of("Dejvax Structure Builder 0.1.0 ALPHA — Smart Structure Placement",
+        for (String line : List.of("Dejvax Structure Builder 0.2.0 ALPHA — Procedural Building Generator",
+                "/dsb generator | generate [type width length floors roof windows palette entrance garage facade style seed]",
+                "/dsb setting <key> <value> | variant 1|2|3 | keep <id> <category>",
                 "/dsb pos1 | pos2 — select corners at your feet", "/dsb save <id> <category> | import <file.nbt> <id> <category>",
                 "/dsb catalog [search] | category <category> | materials <id>", "/dsb preview <id> | controls | rotate | move <x> <y> <z> | height <delta>",
                 "/dsb mode safe|replace|carve | limit selection|clear | refresh", "/dsb confirm <token> | cancel | undo | redo | recover",
