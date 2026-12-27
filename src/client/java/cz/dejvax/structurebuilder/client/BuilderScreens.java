@@ -13,7 +13,7 @@ import static cz.dejvax.structurebuilder.client.StructureBuilderClient.*;
 /** Native Minecraft widgets retain keyboard navigation, narration and user key bindings. */
 public final class BuilderScreens {
     private BuilderScreens() {}
-    private abstract static class Panel extends Screen {
+    static abstract class Panel extends Screen {
         int left, top, panelWidth, panelHeight;
         Panel(String title) { super(tr(title)); }
         @Override public boolean isPauseScreen() { return false; }
@@ -29,7 +29,7 @@ public final class BuilderScreens {
             graphics.fill(left, top, left + panelWidth, top + 2, 0xff58e4b7);
             graphics.text(font, "DEJVAX / STRUCTURE BUILDER", left + 12, top + 10, 0xff58e4b7);
             graphics.text(font, title, left + 12, top + 25, 0xffffffff);
-            graphics.text(font, "0.1.0 ALPHA", left + panelWidth - 80, top + 10, 0xffa7bbc6);
+            graphics.text(font, "0.2.0 ALPHA", left + panelWidth - 80, top + 10, 0xffa7bbc6);
             super.extractRenderState(graphics, mouseX, mouseY, delta);
         }
     }
@@ -70,6 +70,7 @@ public final class BuilderScreens {
             rowButtons.add(button(Component.literal("<"), left + 12, y, 28, () -> { page--; rebuildRows(); }));
             rowButtons.add(button(Component.literal(">"), left + 44, y, 28, () -> { page++; rebuildRows(); }));
             rowButtons.add(button(tr("close"), left + panelWidth - 84, y, 72, this::onClose));
+            rowButtons.add(button(tr("generator"),left+panelWidth-198,y,108,()->command("dsb generator")));
         }
         @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float delta) {
             super.extractRenderState(graphics, x, y, delta);
@@ -121,6 +122,7 @@ public final class BuilderScreens {
                 var p = preview; if (p != null) command("dsb mode " + switch (p.mode()) { case "safe" -> "replace"; case "replace" -> "carve"; default -> "safe"; });
             });
             button(tr("refresh"), left + 24 + w * 2, y + 50, w, () -> command("dsb refresh"));
+            if(generatedPreview) button(tr("variants"),left+12,y+74,panelWidth-24,()->minecraft.gui.setScreen(new GeneratorScreen.Variants()));
             confirm = button(tr("confirm"), left + 12, top + panelHeight - 34, w, () -> {
                 var p = preview; if (p == null || !p.valid()) return;
                 String token = p.token();
@@ -140,7 +142,7 @@ public final class BuilderScreens {
             graphics.text(font, font.plainSubstrByWidth(p.id() + " / " + p.rotation() + "° / " + p.mode(), panelWidth - 24), left + 12, top + 44, 0xffe6edf2);
             graphics.text(font, tr("summary", p.changes(), p.blockers()), left + 12, top + 58, p.blockers() > 0 ? 0xffff5d73 : 0xff58e4b7);
             graphics.text(font, p.min().toShortString() + " · " + Math.max(0, (p.expires() - System.currentTimeMillis()) / 1000) + " s", left + 12, top + 72, 0xffa7bbc6);
-            if (panelHeight >= 260) {
+            if(!generatedPreview && panelHeight >= 260) {
                 graphics.text(font, tr("legend_place"), left + 12, top + 176, 0xff58e4b7);
                 graphics.text(font, tr("legend_replace"), left + 12, top + 190, 0xffffb347);
                 graphics.text(font, tr("legend_blocked"), left + 12, top + 204, 0xffff5d73);

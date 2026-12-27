@@ -10,12 +10,15 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
 
-public record StructureData(String id, String category, Geometry.Size size, List<Entry> blocks) {
+public record StructureData(String id, String category, Geometry.Size size, List<Entry> blocks, CompoundTag properties) {
+    public StructureData(String id, String category, Geometry.Size size, List<Entry> blocks) { this(id, category, size, blocks, new CompoundTag()); }
     public record Entry(Geometry.Point pos, BlockState state, CompoundTag nbt) {}
     public StructureData {
         Geometry.validId(id);
         Geometry.validId(category);
         blocks = List.copyOf(blocks);
+        properties = properties.copy();
+        if(properties.sizeInBytes()>4096) throw new IllegalArgumentException("Structure properties exceed 4 KiB.");
         if (blocks.size() > size.volume()) throw new IllegalArgumentException("Too many structure blocks.");
         Set<Geometry.Point> seen = new HashSet<>();
         for (Entry entry : blocks) {
@@ -40,6 +43,7 @@ public record StructureData(String id, String category, Geometry.Size size, List
         materials().forEach(materials::putInt);
         tag.put("materials", materials);
         tag.putBoolean("blockEntities", blocks.stream().anyMatch(b -> b.nbt != null));
+        tag.put("properties", properties.copy());
         return tag;
     }
 
@@ -102,7 +106,7 @@ public record StructureData(String id, String category, Geometry.Size size, List
             blocks.add(new Entry(new Geometry.Point(p.getInt(0).orElseThrow(), p.getInt(1).orElseThrow(), p.getInt(2).orElseThrow()), palette.get(index), b.getCompound("nbt").map(CompoundTag::copy).orElse(null)));
         }
         if (!tag.getListOrEmpty("entities").isEmpty()) throw new IllegalArgumentException("ALPHA imports blocks and block entities only; remove entities from the NBT first.");
-        return new StructureData(id, category, size, blocks);
+        return new StructureData(id, category, size, blocks, tag.getCompoundOrEmpty("Dejvax").getCompoundOrEmpty("properties"));
     }
 
     public static ListTag ints(int... values) {

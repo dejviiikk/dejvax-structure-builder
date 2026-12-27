@@ -2,6 +2,7 @@ package cz.dejvax.structurebuilder.placement;
 
 import cz.dejvax.structurebuilder.core.Geometry;
 import cz.dejvax.structurebuilder.data.*;
+import cz.dejvax.structurebuilder.generator.*;
 import cz.dejvax.structurebuilder.net.ViewPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -46,13 +47,18 @@ public final class BuilderService {
         public int turns;
         public String mode = "safe";
         public Plan plan;
+        public BuildingSettings generatorSettings = BuildingSettings.defaults();
+        public List<BuildingGenerator.Building> variants = List.of();
+        public int selectedVariant;
+        private int lastGeneration = -100;
         private int lastPreview = -100;
     }
-    public record Plan(String dimension, List<Change> changes, int blockers, String token, int expires) {}
+    public record Plan(String dimension, List<Change> changes, List<Change> clearance, int blockers, String token, int expires) {}
     private record Edit(String dimension, List<Change> changes) {}
     private static final class History { final Deque<Edit> undo = new ArrayDeque<>(), redo = new ArrayDeque<>(); }
     private static final class Job {
         final UUID owner; final ServerLevel level; final List<Change> changes; final String kind; final Edit edit;
+        List<Change> clearance = List.of(); int clearanceCursor, finalClearanceCursor;
         final List<Change> applied = new ArrayList<>(); int cursor;
         Job(UUID owner, ServerLevel level, List<Change> changes, String kind, Edit edit) {
             this.owner = owner; this.level = level; this.changes = changes; this.kind = kind; this.edit = edit;
@@ -118,8 +124,48 @@ public final class BuilderService {
         idle(); Session s = session(player);
         checkPreviewRate(s);
         s.structure = catalog.load(id); s.origin = player.blockPosition().immutable();
+        s.selectedVariant=0;
         s.dimension = dimension(player.level()); s.turns = 0; s.mode = "safe";
         refresh(player);
+    }
+    public void generatorMenu(ServerPlayer player) {
+        Session s=session(player); CompoundTag tag=message("generator");
+        for(String key:BuildingSettings.KEYS) tag.putString(key,s.generatorSettings.value(key));
+        tag.putInt("variants",s.variants.size()); tag.putInt("selected",s.selectedVariant); send(player,tag);
+    }
+    public void configureGenerator(ServerPlayer player,String key,String value) {
+        idle(); Session s=session(player);
+        if(!BuildingSettings.KEYS.contains(key)) throw new IllegalArgumentException("Settings: "+BuildingSettings.KEYS);
+        s.generatorSettings=s.generatorSettings.with(key,value); s.variants=List.of();s.selectedVariant=0;
+        tell(player,"Generator "+key+" = "+s.generatorSettings.value(key)); generatorMenu(player);
+    }
+    public void generate(ServerPlayer player) {
+        idle(); Session s=session(player); checkPreviewRate(s);
+        if(server.getTickCount()-s.lastGeneration<20) throw new IllegalArgumentException("Wait one second before generating new variants.");
+        s.lastGeneration=server.getTickCount();
+        List<BuildingGenerator.Building> generated=new ArrayList<>(3);
+        for(int variant=1;variant<=3;variant++) generated.add(BuildingGenerator.generate(s.generatorSettings,variant));
+        s.variants=List.copyOf(generated); s.selectedVariant=0;
+        chooseVariant(player,1);
+        tell(player,"Generated 3 validated variants. /dsb variant 1|2|3 to compare, /dsb keep <id> <category> to save.");
+    }
+    public void generate(ServerPlayer player,String arguments) {
+        idle(); BuildingSettings settings=BuildingSettings.parse(arguments);
+        checkPreviewRate(session(player)); session(player).generatorSettings=settings; generate(player);
+    }
+    public void chooseVariant(ServerPlayer player,int variant) {
+        idle(); Session s=session(player); checkPreviewRate(s);
+        if(variant<1||variant>s.variants.size()) throw new IllegalArgumentException("Generate variants first with /dsb generate.");
+        boolean keepPosition=s.selectedVariant>0 && dimension(player.level()).equals(s.dimension);
+        s.structure=s.variants.get(variant-1).structure();s.selectedVariant=variant;
+        if(!keepPosition) {s.origin=s.limit!=null&&s.limit.dimension.equals(dimension(player.level()))?s.limit.min():player.blockPosition().immutable();s.turns=0;s.mode="safe";}
+        s.dimension=dimension(player.level()); refresh(player);
+    }
+    public void keepGenerated(ServerPlayer player,String id,String category) throws IOException {
+        idle(); Session s=previewSession(player);
+        if(!s.structure.properties().contains("generator")) throw new IllegalArgumentException("The active preview is not a generated building.");
+        catalog.save(new StructureData(id,category,s.structure.size(),s.structure.blocks(),s.structure.properties()));
+        tell(player,"Saved generated variant as "+id+"; its parameters and seed are included in NBT.");
     }
     private Session previewSession(ServerPlayer player) {
         Session s = session(player);
@@ -146,7 +192,8 @@ public final class BuilderService {
         idle(); Session s = previewSession(player); checkPreviewRate(s); s.plan = null;
         send(player, message("clear"));
         s.lastPreview = server.getTickCount();
-        ServerLevel level = player.level(); List<Change> changes = new ArrayList<>();
+        ServerLevel level = player.level(); List<Change> changes = new ArrayList<>(), clearance = new ArrayList<>();
+        boolean generated=s.structure.properties().contains("generator");
         List<int[]> markers = new ArrayList<>(); int blockers = 0;
         Rotation rotation = Rotation.values()[s.turns];
         Geometry.Size rotated = s.structure.size().rotated(s.turns);
@@ -156,12 +203,18 @@ public final class BuilderService {
                 && (s.limit == null || s.limit.dimension.equals(s.dimension) && s.limit.contains(s.origin) && s.limit.contains(max));
         if (!fits) blockers++;
         for (StructureData.Entry entry : s.structure.blocks()) {
-            if (entry.state().is(Blocks.STRUCTURE_VOID) || entry.state().isAir() && !s.mode.equals("carve")) continue;
+            if (entry.state().is(Blocks.STRUCTURE_VOID) || entry.state().isAir() && !s.mode.equals("carve") && !generated) continue;
             BlockPos pos = s.origin.offset(StructureData.pos(Geometry.rotate(entry.pos(), s.structure.size(), s.turns)));
             if (!level.isInsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos) || !level.hasChunkAt(pos)) {
                 blockers++; markers.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), 2}); continue;
             }
             Snapshot before = Snapshot.capture(level, pos);
+            if(generated && entry.state().isAir() && !s.mode.equals("carve")) {
+                // Generated empty space is a requirement, not permission to silently carve the world.
+                clearance.add(new Change(pos,before,before));
+                if(!before.state().isAir() || protections.contains(s.dimension,pos)) {blockers++;markers.add(new int[]{pos.getX(),pos.getY(),pos.getZ(),2});}
+                continue;
+            }
             Snapshot after = new Snapshot(entry.state().rotate(rotation), entry.nbt()).at(pos);
             if (before.equals(after)) continue;
             boolean invalidEntity = false;
@@ -177,10 +230,11 @@ public final class BuilderService {
             markers.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), blocked ? 2 : collision ? 1 : after.state().isAir() ? 3 : 0});
         }
         String token = UUID.randomUUID().toString().substring(0, 8);
-        s.plan = new Plan(s.dimension, List.copyOf(changes), blockers, token, server.getTickCount() + PREVIEW_TTL);
+        s.plan = new Plan(s.dimension, List.copyOf(changes), List.copyOf(clearance), blockers, token, server.getTickCount() + PREVIEW_TTL);
         CompoundTag start = message("preview"); start.putString("id", s.structure.id()); start.putString("dimension", s.dimension);
         start.putString("token", token); start.putInt("changes", changes.size()); start.putInt("blockers", blockers);
         start.putString("mode", s.mode); start.putInt("rotation", s.turns * 90);
+        start.putBoolean("generated",generated); start.putInt("variant",generated?s.selectedVariant:0);
         Protections.putPos(start, "min", s.origin); Protections.putPos(start, "max", max); send(player, start);
         for (int offset = 0; offset < markers.size(); offset += 1024) {
             CompoundTag chunk = message("voxels"); chunk.putString("token", token);
@@ -206,7 +260,9 @@ public final class BuilderService {
         if (plan.blockers > 0) throw new IllegalArgumentException("Placement blocked. Resolve collisions/protections or move the preview.");
         if (plan.changes.isEmpty()) throw new IllegalArgumentException("No blocks would change.");
         validate(player.level(), plan.changes);
+        validate(player.level(), plan.clearance);
         start(player, player.level(), plan.changes, "place", new Edit(plan.dimension, plan.changes));
+        job.clearance=plan.clearance;
         s.plan = null; clearPreview(player);
     }
     private void idle() { if (job != null) throw new IllegalArgumentException("Another batch is running. Wait for it to finish or /dsb cancel."); }
@@ -248,6 +304,18 @@ public final class BuilderService {
         }
         long deadline = System.nanoTime() + 4_000_000; int count = 0;
         try {
+            // Check empty-space requirements incrementally within the same tick budget.
+            // A complete final pass is required before the edit is recorded as finished.
+            int checked=0;
+            boolean finalPass=current.cursor==current.changes.size();
+            while(!current.clearance.isEmpty() && checked++<BATCH_SIZE && System.nanoTime()<deadline) {
+                if(finalPass && current.finalClearanceCursor>=current.clearance.size()) break;
+                int index=finalPass?current.finalClearanceCursor++:current.clearanceCursor++%current.clearance.size();
+                Change guard=current.clearance.get(index);
+                if(!current.level.hasChunkAt(guard.pos()) || !guard.before().matches(current.level,guard.pos()) || protections.contains(dimension(current.level),guard.pos())) {
+                    stop("Generated building clearance changed at "+guard.pos().toShortString()+". Use /dsb recover."); return;
+                }
+            }
             while (current.cursor < current.changes.size() && count++ < BATCH_SIZE && System.nanoTime() < deadline) {
                 Change change = current.changes.get(current.cursor);
                 if (!current.level.hasChunkAt(change.pos()) || !current.level.getWorldBorder().isWithinBounds(change.pos())
@@ -258,7 +326,7 @@ public final class BuilderService {
                 current.applied.add(change); current.cursor++;
             }
             player.sendSystemMessage(Component.literal("DSB " + current.kind + ": " + current.cursor + "/" + current.changes.size()), true);
-            if (current.cursor == current.changes.size()) finish(player);
+            if (current.cursor == current.changes.size() && current.finalClearanceCursor>=current.clearance.size()) finish(player);
         } catch (Exception e) {
             LoggerFactory.getLogger("DejvaxStructureBuilder").error("Structure batch failed; journal retained", e);
             stop("Batch stopped: " + e.getMessage() + ". Use /dsb recover.");
