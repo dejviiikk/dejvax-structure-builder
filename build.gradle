@@ -37,7 +37,7 @@ fabricApi {
         createSourceSet = true
         modId = 'dejvax-structure-builder-test'
         enableGameTests = true
-        enableClientGameTests = false
+        enableClientGameTests = true
         eula = true
     }
 }

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "cz.dejvax.structurebuilder.test",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["QuietTestWindowMixin", "ChatMessagesAccessor"],
+  "injectors": {"defaultRequire": 1}
+}

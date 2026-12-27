@@ -3,7 +3,8 @@
   "id": "dejvax_structure_builder",
   "version": "${version}",
   "name": "Dejvax Structure Builder",
-  "description": "Procedural Building Generator: generate six building types, compare variants, catalogue, preview and safely place Minecraft structures.",
+  "icon": "assets/dejvax_structure_builder/textures/item/structure_builder_tool.png",
+  "description": "Visual Structure Editor: plan and build using the Structure Builder Tool, textured previews, offline generation and safe server-side construction.",
   "authors": ["Dejvax"],
   "environment": "*",
   "entrypoints": {

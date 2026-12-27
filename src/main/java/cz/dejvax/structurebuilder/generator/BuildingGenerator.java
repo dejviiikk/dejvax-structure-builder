@@ -53,7 +53,8 @@ public final class BuildingGenerator {
         String id = "generated_" + s.type().name().toLowerCase(Locale.ROOT) + "_" + Long.toUnsignedString(s.seed(), 36) + "_v" + variant;
         CompoundTag properties = new CompoundTag(), settings = new CompoundTag();
         for(String key:BuildingSettings.KEYS) settings.putString(key,s.value(key));
-        properties.put("generator",settings); properties.putInt("variant",variant); properties.putInt("generatorVersion",1);
+        properties.put("generator",settings); properties.putInt("variant",variant); properties.putInt("generatorVersion",2);
+        properties.putString("verticalAccess",s.floors()==1?"none":hasStairs()?"stairs":"ladder");
         Building building = new Building(new StructureData(id, "generated", s.size(), entries, properties), s, variant, entrance, List.copyOf(landings), List.copyOf(clearance));
         BuildingValidator.validate(building);
         return building;
@@ -96,6 +97,11 @@ public final class BuildingGenerator {
                     set(w-3,y,l-3,Blocks.CRAFTING_TABLE.defaultBlockState());
                     set(w-4,y,l-3,Blocks.BOOKSHELF.defaultBlockState());
                     set(w-3,y,3,(variant==2?Blocks.WOOL.pick(DyeColor.RED):variant==3?Blocks.WOOL.pick(DyeColor.BLUE):Blocks.WOOL.pick(DyeColor.GREEN)).defaultBlockState());
+                    if(w>=11 && l>=11){
+                        set(w-4,y,3,Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.SOUTH));
+                        set(w-4,y+1,l-3,Blocks.BOOKSHELF.defaultBlockState());
+                        set(w-3,y,l-4,Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState());
+                    }
                 }
                 case APARTMENTS -> {
                     // Four open-door rooms around a central hall on each floor.
@@ -109,6 +115,7 @@ public final class BuildingGenerator {
                     for(int x=3;x<w-3;x+=s.type()==BuildingSettings.Type.SHOP?5:3) for(int z=3;z<l-3;z++)
                         if(Math.abs(x-w/2)>1 && Math.abs(z-l/2)>1) set(x,y,z,Blocks.BOOKSHELF.defaultBlockState());
                     set(w-3,y,l-3,(s.type()==BuildingSettings.Type.SHOP?Blocks.CRAFTING_TABLE:Blocks.SMOOTH_QUARTZ).defaultBlockState());
+                    if(w>=11){set(w-3,y,3,Blocks.SMOOTH_QUARTZ.defaultBlockState());set(w-4,y,3,Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState());}
                 }
                 case WAREHOUSE -> {
                     for(int x=3;x<w-3;x+=3) for(int z=3;z<l-3;z+=3) if(Math.abs(x-w/2)>1 && Math.abs(z-l/2)>1) {
@@ -131,6 +138,7 @@ public final class BuildingGenerator {
     }
     private void verticalAccess() {
         if(s.floors()==1) return;
+        if(hasStairs()){staircase();return;}
         int shaftZ=l-3;
         // A ladder core attached to the west load-bearing wall; landings open on every floor.
         for(int y=2;y<=2+(s.floors()-1)*s.storeyHeight();y++) {
@@ -146,6 +154,30 @@ public final class BuildingGenerator {
             for(int x=3;x<=w/2;x++) for(int z=l/2;z<=shaftZ;z++) if(x==3 || z==l/2) {
                 set(x,y,z,floor); set(x,y+1,z,Blocks.AIR.defaultBlockState()); set(x,y+2,z,Blocks.AIR.defaultBlockState());
             }
+        }
+    }
+    private boolean hasStairs(){return w>=11 && l>=12;}
+    private void staircase(){
+        int start=l-4;
+        // Two-wide, four-riser flights with real stair block shapes and full landings.
+        for(int f=0;f<s.floors();f++){
+            int floorY=1+f*s.storeyHeight();
+            for(int z=start-4;z<=start+1;z++) {
+                set(4,floorY,z,floor);set(4,floorY+1,z,Blocks.AIR.defaultBlockState());set(4,floorY+2,z,Blocks.AIR.defaultBlockState());
+            }
+            for(int x=2;x<=4;x++)for(int z:new int[]{start-4,start+1}) {
+                set(x,floorY,z,floor);set(x,floorY+1,z,Blocks.AIR.defaultBlockState());set(x,floorY+2,z,Blocks.AIR.defaultBlockState());
+            }
+        }
+        for(int f=0;f<s.floors()-1;f++)for(int i=0;i<4;i++)for(int x=2;x<=3;x++){
+            // Fixtures and floor slabs may never remain suspended above the stair opening.
+            // Clear each shaft column before installing all stacked flights below.
+            if(f==0)for(int y=2;y<top;y++)set(x,y,start-i,Blocks.AIR.defaultBlockState());
+        }
+        for(int f=0;f<s.floors()-1;f++)for(int i=0;i<4;i++)for(int x=2;x<=3;x++){
+            int y=2+f*s.storeyHeight()+i,z=start-i;
+            set(x,y,z,Blocks.OAK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH));
+            for(int head=1;head<=3;head++)set(x,y+head,z,Blocks.AIR.defaultBlockState());
         }
     }
     private void roofing() {
