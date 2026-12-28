@@ -144,7 +144,7 @@ public final class StructureBuilder implements ModInitializer {
         }
     }
     private static void help(ServerPlayer player) {
-        for (String line : List.of("Dejvax Structure Builder 0.3.0 BETA — Visual Structure Editor",
+        for (String line : List.of("Dejvax Structure Builder 0.3.1 BETA — Easy Building Mode",
                 "/dsb generator | generate [type width length floors roof windows palette entrance garage facade style seed]",
                 "/dsb setting <key> <value> | variant 1|2|3 | keep <id> <category>",
                 "/dsb pos1 | pos2 — select corners at your feet", "/dsb save <id> <category> | import <file.nbt> <id> <category>",

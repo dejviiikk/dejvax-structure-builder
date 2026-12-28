@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.*;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -31,9 +32,19 @@ public final class TexturedPreview {
             var mc=Minecraft.getInstance();if(mc.level==null)return;
             String mode=StructureBuilderClient.pickMode;var preview=StructureBuilderClient.preview;
             if(mode.isEmpty()&&preview==null)return;
-            g.fill(4,4,Math.min(460,g.guiWidth()-4),34,0xb0101c23);
-            g.text(mc.font,StructureBuilderClient.tr(mode.isEmpty()?"preview_hint":"picking_hint",mode),8,8,0xff58e4b7);
-            if(preview!=null)g.text(mc.font,StructureBuilderClient.tr("summary",preview.changes(),preview.blockers()),8,21,preview.blockers()>0?0xffff5d73:0xffeeeeee);
+            if(mc.gui.screen()!=null)return;
+            var lines=new ArrayList<Component>();
+            lines.add(StructureBuilderClient.tr(mode.isEmpty()?"easy_world_preview":"easy_world_pick"));
+            if(mode.isEmpty()){
+                lines.add(StructureBuilderClient.tr("easy_world_move",StructureBuilderClient.leftKey.getTranslatedKeyMessage(),StructureBuilderClient.rightKey.getTranslatedKeyMessage(),StructureBuilderClient.forwardKey.getTranslatedKeyMessage(),StructureBuilderClient.backKey.getTranslatedKeyMessage(),StructureBuilderClient.upKey.getTranslatedKeyMessage(),StructureBuilderClient.downKey.getTranslatedKeyMessage()));
+                lines.add(StructureBuilderClient.tr("easy_world_actions",StructureBuilderClient.rotateKey.getTranslatedKeyMessage(),StructureBuilderClient.confirmKey.getTranslatedKeyMessage(),StructureBuilderClient.cancelKey.getTranslatedKeyMessage()));
+            }else lines.add(StructureBuilderClient.tr("easy_world_pick_back",StructureBuilderClient.cancelKey.getTranslatedKeyMessage()));
+            if(preview!=null&&mode.isEmpty())lines.add(StructureBuilderClient.tr("summary",preview.changes(),preview.blockers()));
+            int width=Math.min(560,g.guiWidth()-16);var wrapped=new ArrayList<net.minecraft.util.FormattedCharSequence>();
+            for(var line:lines)wrapped.addAll(mc.font.split(line,width-16));
+            int y=g.guiHeight()-65-wrapped.size()*11,left=(g.guiWidth()-width)/2;
+            g.fill(left,y-5,left+width,y+wrapped.size()*11+2,0xd0101c23);
+            for(var line:wrapped){g.text(mc.font,line,left+8,y,0xffe6fff6);y+=11;}
         });
     }
     private static List<BakedQuad> model(BlockState state){

@@ -16,6 +16,7 @@ public final class BuilderScreens {
     static abstract class Panel extends Screen {
         int left, top, panelWidth, panelHeight;
         Panel(String title) { super(tr(title)); }
+        @Override public void onClose(){EditorNavigation.back();}
         @Override public boolean isPauseScreen() { return false; }
         @Override protected void init() {
             panelWidth = Math.min(620, width - 16); panelHeight = Math.min(360, height - 16);
@@ -29,7 +30,7 @@ public final class BuilderScreens {
             graphics.fill(left, top, left + panelWidth, top + 2, 0xff58e4b7);
             graphics.text(font, "DEJVAX / STRUCTURE BUILDER", left + 12, top + 10, 0xff58e4b7);
             graphics.text(font, title, left + 12, top + 25, 0xffffffff);
-            graphics.text(font, "0.3.0 BETA", left + panelWidth - 80, top + 10, 0xffa7bbc6);
+            graphics.text(font, "0.3.1 BETA", left + panelWidth - 80, top + 10, 0xffa7bbc6);
             if(!editorError.isEmpty())graphics.text(font,font.plainSubstrByWidth(editorError,panelWidth-24),left+12,top+panelHeight-12,0xffff5d73);
             super.extractRenderState(graphics, mouseX, mouseY, delta);
         }
@@ -64,16 +65,16 @@ public final class BuilderScreens {
                 int y = top + 74 + i * 30;
                 var props=entry.getCompoundOrEmpty("properties");
                 String label = id + " / " + entry.getStringOr("category", "") + " / " + entry.getIntOr("x", 0) + "×" + entry.getIntOr("y", 0) + "×" + entry.getIntOr("z", 0)
-                    +(props.contains("generator")?" / "+props.getCompoundOrEmpty("generator").getStringOr("type","")+" v"+props.getIntOr("variant",1):"");
+                    +(props.contains("generator")?" / "+EasyBuildScreen.option("type",props.getCompoundOrEmpty("generator").getStringOr("type","")).getString()+" v"+props.getIntOr("variant",1):"");
                 rowButtons.add(button(Component.literal(font.plainSubstrByWidth(label, panelWidth - 126)), left + 12, y, panelWidth - 112,
-                        () -> { minecraft.gui.setScreen(null); request("preview " + id); }));
+                        () -> {EasyBuildScreen.template(this);minecraft.gui.setScreen(null); request("preview " + id); }));
                 rowButtons.add(button(tr("materials"), left + panelWidth - 94, y, 82, () -> request("materials " + id)));
             }
             int y = top + panelHeight - 34;
             rowButtons.add(button(Component.literal("<"), left + 12, y, 28, () -> { page--; rebuildRows(); }));
             rowButtons.add(button(Component.literal(">"), left + 44, y, 28, () -> { page++; rebuildRows(); }));
-            rowButtons.add(button(tr("home"), left + panelWidth - 84, y, 72, ()->request("home")));
-            rowButtons.add(button(tr("generator"),left+panelWidth-198,y,108,()->request("generator")));
+            rowButtons.add(button(tr("back"), left + panelWidth - 84, y, 72, this::onClose));
+            rowButtons.add(button(tr("easy_build"),left+panelWidth-198,y,108,EasyBuildScreen::open));
         }
         @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float delta) {
             super.extractRenderState(graphics, x, y, delta);
@@ -137,14 +138,14 @@ public final class BuilderScreens {
                 }, tr("confirm_title"), tr("confirm_message", p.id(), p.changes())));
             });
             button(tr("cancel"), left + 18 + w, top + panelHeight - 34, w, () -> { request("cancel"); minecraft.gui.setScreen(null); });
-            button(tr("view_world"), left + 24 + w * 2, top + panelHeight - 34, w, this::onClose);
+            button(tr("view_world"), left + 24 + w * 2, top + panelHeight - 34, w, () -> minecraft.gui.setScreen(null));
         }
         @Override public void tick() { confirm.active = preview != null && preview.valid(); }
         @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float delta) {
             super.extractRenderState(graphics, x, y, delta);
             var p = preview;
             if (p == null) { graphics.text(font, tr("no_preview"), left + 12, top + 46, 0xffff5d73); return; }
-            graphics.text(font, font.plainSubstrByWidth(p.id() + " / " + p.rotation() + "° / " + p.mode(), panelWidth - 24), left + 12, top + 44, 0xffe6edf2);
+            graphics.text(font, font.plainSubstrByWidth(p.id() + " / " + p.rotation() + "° / " + tr("option_mode_"+p.mode()).getString(), panelWidth - 24), left + 12, top + 44, 0xffe6edf2);
             graphics.text(font, tr("summary", p.changes(), p.blockers()), left + 12, top + 58, p.blockers() > 0 ? 0xffff5d73 : 0xff58e4b7);
             graphics.text(font, p.min().toShortString() + " · " + Math.max(0, (p.expires() - System.currentTimeMillis()) / 1000) + " s", left + 12, top + 72, 0xffa7bbc6);
             if(panelHeight >= 290) {

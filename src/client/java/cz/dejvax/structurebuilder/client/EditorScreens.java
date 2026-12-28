@@ -10,17 +10,35 @@ public final class EditorScreens {
         private final CompoundTag data;
         public Home(CompoundTag data){super("home");this.data=data;}
         @Override protected void init(){
-            super.init();int w=(panelWidth-30)/2;
-            String[] keys={"catalog","generator","placement","pick_position","corner1","corner2","archive","history","variants","area","updates","close"};
-            Runnable[] actions={()->request("catalog"),()->request("generator"),()->request("controls"),()->request("arm position"),()->request("arm pos1"),()->request("arm pos2"),()->minecraft.gui.setScreen(new Archive()),()->request("history"),()->minecraft.gui.setScreen(new GeneratorScreen.Variants()),()->request("limit "+(data.getBooleanOr("limited",false)?"clear":"selection")),()->minecraft.gui.setScreen(new UpdateScreen(this,ClientUpdateChecker.INSTANCE)),this::onClose};
-            int step=Math.min(32,(panelHeight-68)/6);
+            super.init();int w=panelWidth-24;
+            String[] keys={"easy_build","easy_templates","easy_history","easy_settings"};
+            Runnable[] actions={EasyBuildScreen::open,()->EditorNavigation.open(new Templates()),()->{EditorNavigation.remember(this);request("history");},()->EditorNavigation.open(new Settings(data))};
+            int step=Math.min(50,(panelHeight-64)/4);
             for(int i=0;i<keys.length;i++){
-                Button b=button(tr(keys[i]),left+12+(i%2)*(w+6),top+44+(i/2)*step,w,actions[i]);
-                if(i==2||i==3)b.active=data.getBooleanOr("preview",false);
-                if(i==8)b.active=data.getIntOr("variants",0)>0;
-                if(i==4||i==5)b.setTooltip(Tooltip.create(net.minecraft.network.chat.Component.literal(data.getStringOr(i==4?"pos1":"pos2","—"))));
-                if(i==9)b.setTooltip(Tooltip.create(tr(data.getBooleanOr("limited",false)?"area_on":"area_off")));
+                button(tr(keys[i]),left+12,top+48+i*step,w,actions[i]).setHeight(Math.min(36,step-6));
             }
+        }
+        @Override public void onClose(){minecraft.gui.setScreen(null);}
+    }
+    public static final class Templates extends BuilderScreens.Panel {
+        public Templates(){super("easy_templates");}
+        @Override protected void init(){super.init();
+            button(tr("catalog"),left+12,top+48,panelWidth-24,()->{EditorNavigation.remember(this);request("catalog");});
+            button(tr("archive"),left+12,top+78,panelWidth-24,()->EditorNavigation.open(new Archive()));
+            button(tr("corner1"),left+12,top+108,(panelWidth-30)/2,()->{EditorNavigation.remember(this);request("arm pos1");});
+            button(tr("corner2"),left+18+(panelWidth-30)/2,top+108,(panelWidth-30)/2,()->{EditorNavigation.remember(this);request("arm pos2");});
+            button(tr("back"),left+12,top+panelHeight-34,panelWidth-24,this::onClose);
+        }
+    }
+    public static final class Settings extends BuilderScreens.Panel {
+        private final CompoundTag data;
+        public Settings(CompoundTag data){super("easy_settings");this.data=data;}
+        @Override protected void init(){super.init();
+            button(tr("updates"),left+12,top+48,panelWidth-24,()->minecraft.gui.setScreen(new UpdateScreen(this,ClientUpdateChecker.INSTANCE)));
+            button(tr("easy_advanced_generator"),left+12,top+78,panelWidth-24,()->{EditorNavigation.remember(this);request("generator");});
+            button(tr("placement"),left+12,top+108,panelWidth-24,()->{EditorNavigation.remember(this);request("controls");}).active=data.getBooleanOr("preview",false);
+            button(tr("area"),left+12,top+138,panelWidth-24,()->request("limit "+(data.getBooleanOr("limited",false)?"clear":"selection")));
+            button(tr("back"),left+12,top+panelHeight-34,panelWidth-24,this::onClose);
         }
     }
     public static final class Position extends BuilderScreens.Panel {
@@ -46,7 +64,7 @@ public final class EditorScreens {
             button(tr("keep"),left+18+w,top+82,w,()->save(true)).active=generatedPreview&&preview!=null;
             file=new EditBox(font,left+12,top+122,panelWidth-24,20,tr("nbt_file"));file.setMaxLength(128);file.setHint(tr("nbt_file"));addRenderableWidget(file);
             button(tr("import_nbt"),left+12,top+148,panelWidth-24,()->{if(valid())request("import "+file.getValue()+" "+id.getValue()+" "+category.getValue());});
-            button(tr("home"),left+12,top+panelHeight-34,panelWidth-24,()->request("home"));
+            button(tr("back"),left+12,top+panelHeight-34,panelWidth-24,this::onClose);
         }
         private boolean valid(){try{cz.dejvax.structurebuilder.core.Geometry.validId(id.getValue());cz.dejvax.structurebuilder.core.Geometry.validId(category.getValue());return true;}catch(IllegalArgumentException e){editorError=e.getMessage();return false;}}
         private void save(boolean generated){if(valid())request((generated?"keep ":"save ")+id.getValue()+" "+category.getValue());}
@@ -60,7 +78,7 @@ public final class EditorScreens {
             button(tr("redo"),left+18+w,top+58,w,()->request("redo")).active=idle&&!data.getListOrEmpty("redo").isEmpty();
             button(tr("recover"),left+24+w*2,top+58,w,()->request("recover")).active=idle&&data.getBooleanOr("recovery",false);
             button(tr("refresh"),left+12,top+panelHeight-34,w,()->request("history"));
-            button(tr("home"),left+24+w*2,top+panelHeight-34,w,()->request("home"));
+            button(tr("back"),left+24+w*2,top+panelHeight-34,w,this::onClose);
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
             super.extractRenderState(g,mx,my,dt);var list=data.getListOrEmpty("undo");

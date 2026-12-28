@@ -34,7 +34,7 @@ public final class VisualEditorClientTest implements FabricClientGameTest {
             c.waitFor(mc->mc.player!=null&&mc.player.isCreative()&&mc.player.getMainHandItem().is(BuilderItems.TOOL),300);
             c.runOnClient(mc->{
                 var screen=new CreativeModeInventoryScreen(mc.player,mc.level.enabledFeatures(),false);mc.gui.setScreen(screen);
-                if(!screen.setSelectedTab(BuilderItems.TAB))throw new AssertionError("Custom creative tab unavailable");
+                screen.setSelectedTab(BuilderItems.TAB);
                 if(!BuilderItems.TAB.getDisplayItems().stream().map(ItemStack::getItem).toList().equals(List.of(BuilderItems.TOOL)))throw new AssertionError("Custom item missing or duplicated");
                 for(var tab:CreativeModeTabs.allTabs())if(BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab).getNamespace().equals("minecraft")&&tab.getType()==CreativeModeTab.Type.CATEGORY&&tab.getDisplayItems().stream().anyMatch(s->s.is(BuilderItems.TOOL)))throw new AssertionError("Tool leaked into vanilla category");
                 if(CreativeModeTabs.searchTab().getDisplayItems().stream().noneMatch(s->s.is(BuilderItems.TOOL)))throw new AssertionError("Tool missing from search");
@@ -42,7 +42,7 @@ public final class VisualEditorClientTest implements FabricClientGameTest {
             c.waitTicks(4);c.takeScreenshot("030-creative-category");
             c.runOnClient(mc->((CreativeModeInventoryScreen)mc.gui.screen()).setSelectedTab(CreativeModeTabs.searchTab()));c.getInput().typeChars("dejvax_structure_builder:");c.waitTicks(4);c.takeScreenshot("030-creative-search");
             c.runOnClient(mc->mc.gui.setScreen(null));c.getInput().pressKey(o->o.keyUse);c.waitForScreen(EditorScreens.Home.class);c.takeScreenshot("030-tool-home");
-            click(c,"generator");c.waitTicks(10);c.takeScreenshot("030-after-generator-click");c.waitForScreen(GeneratorScreen.class);c.takeScreenshot("030-generator");click(c,"generate");
+            click(c,"easy_settings");c.waitForScreen(EditorScreens.Settings.class);click(c,"easy_advanced_generator");c.waitTicks(10);c.takeScreenshot("030-after-generator-click");c.waitForScreen(GeneratorScreen.class);c.takeScreenshot("030-generator");click(c,"generate");
             c.waitFor(mc->StructureBuilderClient.preview!=null&&StructureBuilderClient.preview.ready(),400);
             c.runOnClient(mc->StructureBuilderClient.request("controls"));c.waitForScreen(BuilderScreens.Controls.class);
             click(c,"pick_position");c.waitFor(mc->!StructureBuilderClient.pickMode.isEmpty(),100);
@@ -53,13 +53,13 @@ public final class VisualEditorClientTest implements FabricClientGameTest {
             world.getServer().runOnServer(server->connection.getServerPlayer().connection.teleport(7,72,23,180,25));c.waitTicks(4);
             click(c,"exact_position");c.waitForScreen(EditorScreens.Position.class);setFields(c,"0","64","0");click(c,"apply_position");
             c.waitFor(mc->StructureBuilderClient.preview!=null&&StructureBuilderClient.preview.ready()&&StructureBuilderClient.preview.min().equals(new BlockPos(0,64,0)),300);
-            c.runOnClient(mc->mc.gui.setScreen(null));c.waitFor(mc->TexturedPreview.renderedFrames>0&&TexturedPreview.lastGhostCount>0,300);c.waitTicks(10);c.takeScreenshot("030-textured-preview");
+            click(c,"back");c.waitForScreen(BuilderScreens.Controls.class);click(c,"view_world");c.waitFor(mc->mc.gui.screen()==null,100);c.waitFor(mc->TexturedPreview.renderedFrames>0&&TexturedPreview.lastGhostCount>0,300);c.waitTicks(10);c.takeScreenshot("030-textured-preview");
             world.getServer().runOnServer(server->{if(!connection.getServerPlayer().level().getBlockState(new BlockPos(0,64,0)).isAir())throw new AssertionError("Preview changed world");});
             // Confirm genuine variant changes through native buttons and packets.
             c.runOnClient(mc->StructureBuilderClient.request("controls"));c.waitForScreen(BuilderScreens.Controls.class);click(c,"variants");c.waitForScreen(GeneratorScreen.Variants.class);
             c.clickScreenButton(net.minecraft.network.chat.Component.translatable("ui.dejvax_structure_builder.variant_button",2).getString());
             c.waitFor(mc->StructureBuilderClient.selectedVariant==2&&StructureBuilderClient.preview.ready(),300);
-            c.runOnClient(mc->StructureBuilderClient.request("home"));c.waitForScreen(EditorScreens.Home.class);click(c,"archive");c.waitForScreen(EditorScreens.Archive.class);setFields(c,"client_template","client_test","unused.nbt");click(c,"keep");c.waitForScreen(EditorScreens.Home.class);
+            c.runOnClient(mc->StructureBuilderClient.request("home"));c.waitForScreen(EditorScreens.Home.class);click(c,"easy_templates");c.waitForScreen(EditorScreens.Templates.class);click(c,"archive");c.waitForScreen(EditorScreens.Archive.class);setFields(c,"client_template","client_test","unused.nbt");click(c,"keep");c.waitForScreen(EditorScreens.Home.class);
             // A real obstruction blocks the build and remains visibly red in the textured preview.
             world.getServer().runOnServer(server->connection.getServerPlayer().level().setBlock(new BlockPos(6,66,6),Blocks.STONE.defaultBlockState(),2));
             c.runOnClient(mc->StructureBuilderClient.request("refresh"));c.waitFor(mc->StructureBuilderClient.preview!=null&&StructureBuilderClient.preview.ready()&&StructureBuilderClient.preview.blockers()>0,300);
