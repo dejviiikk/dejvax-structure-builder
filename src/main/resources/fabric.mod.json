@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "Dejvax Structure Builder",
   "icon": "assets/dejvax_structure_builder/textures/item/structure_builder_tool.png",
-  "description": "Visual Structure Editor: plan and build using the Structure Builder Tool, textured previews, offline generation and safe server-side construction.",
+  "description": "Easy Building Mode: choose a building, size and style, pick its position, check the textured preview and confirm safe server-side construction.",
   "authors": ["Dejvax"],
   "environment": "*",
   "entrypoints": {

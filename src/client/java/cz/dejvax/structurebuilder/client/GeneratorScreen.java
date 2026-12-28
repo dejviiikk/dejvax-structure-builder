@@ -12,6 +12,7 @@ import static cz.dejvax.structurebuilder.client.StructureBuilderClient.*;
 public final class GeneratorScreen extends BuilderScreens.Panel {
     private final Map<String,String> values=new LinkedHashMap<>();
     private final List<EditBox> fields=new ArrayList<>();
+    private final Map<String,EditBox> numericFields=new LinkedHashMap<>();
     private int page;
     private String error="";
     public GeneratorScreen(CompoundTag tag) {
@@ -20,26 +21,23 @@ public final class GeneratorScreen extends BuilderScreens.Panel {
         for(String key:BuildingSettings.KEYS) values.put(key,tag.getStringOr(key.equals("type")?"buildingType":key,defaults.value(key)));
     }
     @Override protected void init() {
-        super.init();fields.clear(); int fieldWidth=(panelWidth-36)/2;
+        super.init();fields.clear();numericFields.clear(); int fieldWidth=(panelWidth-36)/2;
         for(int i=0;i<6;i++) {
             String key=BuildingSettings.KEYS.get(page*6+i);
             int x=left+12+(i%2)*(fieldWidth+12),y=top+56+(i/2)*40;
-            EditBox field=new EditBox(font,x,y,fieldWidth,18,tr("setting_"+key));
-            field.setMaxLength(32);field.setValue(values.get(key));field.setResponder(value->{values.put(key,value);error="";});
-            addRenderableWidget(field);fields.add(field);
             String[] choices=choices(key);
             if(choices.length>0){
-                field.setWidth(fieldWidth-26);
-                button(Component.literal(">"),x+fieldWidth-22,y,22,()->{
-                    int current=java.util.Arrays.asList(choices).indexOf(values.get(key));field.setValue(choices[(current+1)%choices.length]);
-                    if(key.equals("type")&&(values.get(key).equals("hall")||values.get(key).equals("warehouse"))){values.put("floors","1");if(page==0)fields.get(3).setValue("1");}
+                button(EasyBuildScreen.option(key,values.get(key)),x,y,fieldWidth,()->{
+                    int current=java.util.Arrays.asList(choices).indexOf(values.get(key));values.put(key,choices[(current+1)%choices.length]);
+                    if(key.equals("type")&&(values.get(key).equals("hall")||values.get(key).equals("warehouse")))values.put("floors","1");
+                    rebuildWidgets();
                 });
-            }
+            }else{EditBox field=new EditBox(font,x,y,fieldWidth,18,tr("setting_"+key));field.setMaxLength(32);field.setValue(values.get(key));field.setResponder(value->{values.put(key,value);error="";});addRenderableWidget(field);fields.add(field);numericFields.put(key,field);}
         }
         int y=top+panelHeight-32,buttonWidth=(panelWidth-36)/3;
         button(tr(page==0?"more_settings":"previous_settings"),left+12,y,buttonWidth,()->{page=1-page;rebuildWidgets();});
         button(tr("generate"),left+18+buttonWidth,y,buttonWidth,this::generate);
-        button(tr("close"),left+24+buttonWidth*2,y,buttonWidth,this::onClose);
+        button(tr("back"),left+24+buttonWidth*2,y,buttonWidth,this::onClose);
     }
     private static String[] choices(String key){
         return switch(key){
@@ -57,11 +55,7 @@ public final class GeneratorScreen extends BuilderScreens.Panel {
     }
     @Override public void extractRenderState(GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta) {
         super.extractRenderState(graphics,mouseX,mouseY,delta);
-        for(int i=0;i<fields.size();i++) {
-            EditBox field=fields.get(i);String key=BuildingSettings.KEYS.get(page*6+i);
-            graphics.text(font,tr("setting_"+key),field.getX(),field.getY()-10,0xffa7bbc6);
-            if(field.isHoveredOrFocused()) graphics.setTooltipForNextFrame(font,tr("hint_"+key),mouseX,mouseY);
-        }
+        for(int i=0;i<6;i++)graphics.text(font,tr("setting_"+BuildingSettings.KEYS.get(page*6+i)),left+12+i%2*((panelWidth-36)/2+12),top+46+i/2*40,0xffa7bbc6);
         if(!error.isEmpty()) graphics.text(font,font.plainSubstrByWidth(error,panelWidth-24),left+12,top+panelHeight-48,0xffff5d73);
     }
     public static final class Variants extends BuilderScreens.Panel {

@@ -86,6 +86,7 @@ public final class BuilderService {
         s.editorDriven=true;
         try {switch(action) {
             case "home" -> open(player);
+            case "unarm" -> s.pickMode="";
             case "catalog" -> catalog(player,arguments,"");
             case "generator" -> generatorMenu(player);
             case "generate" -> {if(arguments.isBlank())generate(player);else generate(player,arguments);}

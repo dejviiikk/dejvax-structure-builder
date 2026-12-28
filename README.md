@@ -1,6 +1,6 @@
-# Dejvax Structure Builder — 0.3.0 BETA
+# Dejvax Structure Builder — 0.3.1 BETA
 
-**Visual Structure Editor + Procedural Building Generator** pro **Minecraft Java 26.3 / Fabric**.
+**Easy Building Mode + Visual Structure Editor** pro **Minecraft Java 26.3 / Fabric**.
 
 Postav budovu, vyber její oblast, ulož ji do vlastního katalogu a připrav její kopii na jiném místě. Před potvrzením uvidíš průhledný prostorový náhled jednotlivých změn, kolize a ochranu staveb.
 
@@ -10,28 +10,30 @@ Postav budovu, vyber její oblast, ulož ji do vlastního katalogu a připrav je
 - **Java 25** nebo novější.
 - Fabric Loader **0.20.1** nebo novější.
 - Fabric API **0.170.0+26.3** pro odpovídající verzi hry.
-- `dejvax-structure-builder-0.3.0-beta.jar` vlož do složky `mods`.
+- `dejvax-structure-builder-0.3.1-beta.jar` vlož do složky `mods`.
 
 Pro singleplayer stačí instalace do klienta. Na multiplayeru instaluj mod i Fabric API na **server a všechny klienty, kteří mají používat katalog a náhled**. Operace měnící svět kontroluje server. BETA vyžaduje **Creative a oprávnění operátora úrovně 2**; v singleplayeru zapni příkazy.
 
-## Visual Structure Editor 0.3.0 BETA — bez commandů
+## Easy Building Mode 0.3.1 BETA — bez commandů
 
-V kreativním inventáři otevři vlastní kategorii **Dejvax Structure Builder** a vezmi **Structure Builder Tool**. Item má originální pixelart ikonu; je pouze ve vlastní kategorii a globálním vyhledávání, nikoli ve vanilla Tools & Utilities nebo Building Blocks.
+V kreativním inventáři otevři vlastní kategorii **Dejvax Structure Builder** a vezmi **Structure Builder Tool**. Item je pouze ve vlastní kategorii a globálním vyhledávání.
 
-**Pravý klik nástrojem** otevře hlavní menu. Jeho tlačítka zpřístupňují katalog, generátor, náhled, varianty, výběr pozice, rohy oblasti, šablony, historii, Undo/Redo, obnovu přerušené operace a nastavení aktualizací. Klávesa B otevře stejné menu. Příkazy zůstávají volitelnou pokročilou alternativou; GUI používá vlastní síťové zprávy se serverovou kontrolou oprávnění.
+**Pravý klik nástrojem** otevře čtyři možnosti: **Postavit budovu**, **Moje šablony**, **Historie staveb**, **Nastavení**. Klávesa B otevře menu; během plánování vrací nastavení nebo ovládání aktuálního náhledu.
 
-1. Otevři **Generátor budov**, nastav parametry na obou stránkách a vytvoř tři varianty. Vedle výběrových hodnot lze listovat šipkou; číselné hodnoty se zadávají do polí.
-2. Otevři **Náhled umístění**. Vyber **Přesné souřadnice** nebo **Vybrat pozici ve světě**. V druhém případě pravým klikem nástroje označ blok; počátek náhledu bude v sousedním bloku na označené straně. Shift + pravý klik vrátí menu.
-3. Doladíš rotaci o 90°, posun po jednom bloku, výšku základů, režim kolizí a jinou variantu. Dokud stavbu nepotvrdíš, svět se nemění.
-4. Prohlédni texturovaný náhled a červené kolize. **Umístit…** otevře samostatný potvrzovací dialog. Teprve souhlas spustí serverové dávky.
-5. **Historie / Undo / Redo** vrací a opakuje dokončené stavby; **Obnovit přerušenou stavbu** využívá obnovovací záznam. Během dávky obnov seznam po dokončení.
-6. V **Šablony / uložení / import** uložíš označenou oblast nebo vybranou generovanou budovu a importuješ NBT. Rohy oblasti vybírej příslušnými tlačítky hlavního menu a kliknutím nástrojem na bloky. Tlačítko stavební oblasti zapne/vypne omezení do tohoto výběru.
+1. **Postavit budovu:** vyber jednu ze šesti vizuálních karet existujících typů.
+2. Vyber **malou (11 × 12)**, **střední (15 × 17)** nebo **velkou (21 × 23)** variantu. Karty ukazují také skutečnou výšku a počet pater. Sklad/hala mají jedno vysoké podlaží, obchod/supermarket nejvýše dvě.
+3. Volitelně změň styl a barvy. **Pokročilé nastavení** rozbalí přesné rozměry, patra, střechu, okna, fasádu, vchod, garáž a seed. Výběry mají české/anglické názvy; interní hodnoty se nezapisují.
+4. **Vybrat pozici ve světě:** pravým klikem nástroje označ blok. Počátek stavby bude v sousedním bloku na označené straně. B vrací předchozí krok se zachovaným nastavením.
+5. Prohlédni **texturovaný náhled** a kolize. **Zobrazit svět** umožní pohyb hráče a doladění náhledu. Výchozí klávesy: **šipky** posun po bloku v osách světa, **Page Up / Page Down** výška, **R** otočení, **Enter** potvrzovací dialog, **Backspace** zrušení, **B** panel náhledu. HUD nad hotbarem vždy ukazuje aktuálně přiřazené klávesy. V panelu můžeš vybrat novou pozici nebo další variantu.
+6. **Umístit…** a samostatný souhlas spustí serverové dávky. Bez souhlasu se svět nemění. Zpět v panelu náhledu vrací výběr pozice; z něj B vrací styl a nastavení. Zpět v průvodci vrací vždy předchozí krok.
 
-Katalog zachovává vyhledávání a kategorie a u generovaných šablon ukazuje také typ, rozměry a variantu. Uložené struktury 0.1/0.2 zůstávají čitelné. Generátor je původní offline generátor rozšířený o schodiště a vybavení; žádná AI integrace není součástí modu.
+**Moje šablony** obsahují katalog, uložení/import a výběr rohů oblasti. Katalog zachovává hledání, kategorie, rozměry a materiály. Vybraná šablona používá stejný výběr pozice a potvrzení. Archivy 0.1/0.2/0.3 zůstávají čitelné.
+
+**Historie staveb** zpřístupňuje Undo/Redo a obnovu přerušené operace. **Nastavení** obsahuje updater, původní pokročilý generátor, rozšířené ovládání aktivního náhledu a omezení stavební oblasti. Původní generátor, ochrany, oprávnění a dávky zůstávají zachovány. Žádná AI ani povinné commandy.
 
 ## Kontrola aktualizací
 
-V hlavním menu otevři **Aktualizace**. Kontrola používá oficiální endpoint `https://dejvax-city-building.dejvax.workers.dev/api/updates`, schemaVersion 1, přesné Fabric ID `dejvax_structure_builder`, skutečnou nainstalovanou verzi a Fabric version predicates pro Minecraft i loader. Síť běží na pozadí a chyby se zobrazí jako nedostupná kontrola, nikoli jako „žádné aktualizace“.
+Otevři **Nastavení → Aktualizace**. Kontrola používá oficiální endpoint `https://dejvax-city-building.dejvax.workers.dev/api/updates`, schemaVersion 1, přesné Fabric ID `dejvax_structure_builder`, skutečnou nainstalovanou verzi a Fabric version predicates pro Minecraft i loader. Síť běží na pozadí a chyby se zobrazí jako nedostupná kontrola, nikoli jako „žádné aktualizace“.
 
 Při vstupu do světa může nejvýše jednou za spuštění oznámit novou kompatibilní verzi s klikacími odkazy **Download update** a **Changelog** (`OPEN_URL`). Automatickou kontrolu a oznámení lze vypnout; ruční kontrola je v témže panelu. Dotazy mají interval alespoň 15 minut s jitterem, po chybě 30 minut. Panel po dobu intervalu ukazuje poslední výsledek.
 
@@ -39,7 +41,7 @@ Kanály jsou `ALPHA`, `BETA`, `RC`, `PRERELEASE`, `STABLE`. Výchozí režim `RE
 
 ## Procedurální generátor
 
-Z katalogu otevři **Generátor budov**, případně napiš `/dsb generator`. Formulář má dvě stránky nastavení; po najetí na pole ukáže povolené hodnoty. Tlačítko **Vytvořit 3 varianty** sestaví tři budovy bez změny světa a zobrazí první v náhledu. Klávesou **B** otevřeš hlavní menu, pak **Náhled umístění** a volbou **Varianty / uložit budovu** přepneš variantu nebo uložíš vybranou budovu do katalogu.
+Běžný postup používá **Postavit budovu**. Původní úplný formulář je v **Nastavení → Pokročilý generátor**; jeho výběrové hodnoty jsou také lokalizované. Příkazy níže jsou volitelnou alternativou pro pokročilé použití. Varianty zachovávají existující generátor a validaci.
 
 | Typ | Identifikátor | Základní dispozice |
 | --- | --- | --- |
@@ -87,14 +89,11 @@ Parametry, seed, číslo varianty a verze generátoru se ukládají do NBT vlast
 
 ## Uložení vlastní postavené budovy
 
-1. Postav se do prvního rohu oblasti a napiš `/dsb pos1`. Souřadnice se berou z bloku u nohou.
-2. Přesuň se do protilehlého rohu včetně výšky střechy a napiš `/dsb pos2`. Oba krajní bloky patří do výběru.
-3. Ulož budovu: `/dsb save muj_dum vesnice`.
-4. Přesuň se na nové místo a stiskni **B**. Kliknutí na budovu v katalogu vytvoří náhled s počátkem u tvých nohou.
-5. Znovu stiskni **B** a otevři **Náhled umístění**. Posouvej po blocích, měň výšku a otáčej o 90°.
-6. Volbou **Zobrazit svět** zavři panel a prohlédni si náhled. Klávesou B se vrátíš k ovládání.
-7. Pokud náhled nemá překážky, použij **Umístit…** a potvrď dialog. Příkazová alternativa je `/dsb confirm <token-z-chatu>`.
-8. Poslední operaci vrátíš pomocí `/dsb undo`; `/dsb redo` ji zopakuje.
+1. Otevři **Moje šablony**, zvol první roh a označ blok nástrojem.
+2. Stejně označ protilehlý roh včetně výšky střechy. Oba krajní bloky patří do výběru.
+3. V **Uložení / import** vyplň název a kategorii a ulož výběr. Aktivní generovanou budovu můžeš uložit příslušným tlačítkem bez výběru rohů.
+4. V katalogu vyber šablonu, označ pozici ve světě, zkontroluj náhled a potvrď výstavbu.
+5. **Historie staveb → Undo / Redo** vrací a opakuje dokončené změny.
 
 Názvy a kategorie používají 1–64 malých písmen bez diakritiky, číslic, podtržítek a pomlček. Existující ID se nepřepisuje. Katalog nabízí hledání podle názvu, filtrování kategorie, rozměry a seznam materiálů. Rozhraní má české i anglické překlady.
 
@@ -130,8 +129,8 @@ Náhled platí 60 sekund. Každá změna polohy, rotace nebo režimu vytvoří n
 ## Import Minecraft NBT
 
 1. Vlož gzip `.nbt` soubor ze structure blocku do `<složka-světa>/dejvax-structures/imports/`.
-2. Použij `/dsb import stavba.nbt moje_stavba importy`.
-3. Otevři katalog klávesou B nebo `/dsb catalog`.
+2. V **Moje šablony → Uložení / import** vyplň soubor, název a kategorii a zvol import.
+3. Otevři **Moje šablony → Katalog**.
 
 Import podporuje standardní struktury s paletou blokových stavů, pozicemi a daty blokových entit. Starší datované struktury procházejí Minecraft DataFixerem. Neznámé bloky, chybné rozměry, duplicitní souřadnice a neplatné indexy palety se odmítnou. U více palet se použije první. `structure_void` se při umísťování přeskočí. Soubory s entitami (například moby nebo item frames) se v BETA výslovně odmítají, aby import tiše neztrácel jejich obsah. Formáty `.schem` a `.schematic` nejsou podporované.
 
@@ -189,7 +188,7 @@ Nastav `JAVA_HOME` na **JDK 25** a spusť v PowerShellu:
 .\gradlew.bat build
 ```
 
-Build provede kompilaci obou prostředí, JUnit testy a Fabric server GameTests. Výsledný mod je v `build/libs/dejvax-structure-builder-0.3.0-beta.jar`; testovací mod se do něj nepřibaluje. Samostatně lze spustit `test`, `runGameTest`, `runClient` nebo `runServer`.
+Build provede kompilaci obou prostředí, JUnit testy a Fabric server GameTests. Výsledný mod je v `build/libs/dejvax-structure-builder-0.3.1-beta.jar`; testovací mod se do něj nepřibaluje. Samostatně lze spustit `test`, `runGameTest`, `runClient` nebo `runServer`.
 
 Testy pokrývají rotace nesymetrických struktur, NBT včetně stavů a blokových entit, neplatná data a ochranu cest, přetrvání chráněných oblastí a operace ve skutečném Minecraft serveru. Ruční kontrolní scénáře jsou v [docs/TESTING.md](docs/TESTING.md).
 

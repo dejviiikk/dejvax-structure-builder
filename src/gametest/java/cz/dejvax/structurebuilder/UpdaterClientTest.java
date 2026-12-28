@@ -19,7 +19,7 @@ public final class UpdaterClientTest implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext c){try{scenario(c);}catch(Exception e){throw new RuntimeException(e);}}
     private void scenario(ClientGameTestContext c)throws Exception{
         AtomicInteger requests=new AtomicInteger(),status=new AtomicInteger(200);
-        AtomicReference<String> body=new AtomicReference<>(catalog("0.3.1-beta","26.3","BETA"));
+        AtomicReference<String> body=new AtomicReference<>(catalog("0.3.2-beta","26.3","BETA"));
         var fixture=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
         fixture.createContext("/updates",exchange->{requests.incrementAndGet();byte[] bytes=body.get().getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(status.get(),bytes.length);exchange.getResponseBody().write(bytes);exchange.close();});fixture.start();
         Path config=Files.createTempDirectory("structure-updater-test").resolve("client.json");URI endpoint=URI.create("http://localhost:"+fixture.getAddress().getPort()+"/updates");
@@ -52,7 +52,7 @@ public final class UpdaterClientTest implements FabricClientGameTest {
             body.set(catalog("99.0.0-alpha","26.3","ALPHA"));c.clickScreenButton("structurebuilder.update.check");c.waitFor(mc->ref.get().session().status()==UpdateCheckSession.Status.CURRENT,200);
             body.set(catalog("99.0.0-beta","26.4","BETA"));c.clickScreenButton("structurebuilder.update.check");c.waitFor(mc->ref.get().session().status()==UpdateCheckSession.Status.CURRENT,200);
             status.set(503);c.clickScreenButton("structurebuilder.update.check");c.waitFor(mc->ref.get().session().status()==UpdateCheckSession.Status.FAILED,200);c.takeScreenshot("030-updater-unavailable");
-            status.set(200);body.set(catalog("0.3.1-beta","26.3","BETA"));c.clickScreenButton("structurebuilder.update.check");c.waitFor(mc->ref.get().session().status()==UpdateCheckSession.Status.AVAILABLE,200);
+            status.set(200);body.set(catalog("0.3.2-beta","26.3","BETA"));c.clickScreenButton("structurebuilder.update.check");c.waitFor(mc->ref.get().session().status()==UpdateCheckSession.Status.AVAILABLE,200);
             c.runOnClient(mc->{ref.get().tick(mc);long notices=((ChatMessagesAccessor)mc.gui.hud.getChat()).structurebuilder$messages().stream().filter(m->m.content().getString().startsWith("[Dejvax Structure Builder]")).count();if(notices!=1)throw new AssertionError("Manual check repeated notification");mc.gui.setScreen(null);});
         }finally{fixture.stop(0);Files.deleteIfExists(config);Files.deleteIfExists(config.getParent());}
     }

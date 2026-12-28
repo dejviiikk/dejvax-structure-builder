@@ -5,6 +5,6 @@
   "name": "Dejvax Structure Builder Tests",
   "environment": "*",
   "mixins": [{"config":"structurebuilder-test.client.mixins.json","environment":"client"}],
-  "entrypoints": { "fabric-gametest": ["cz.dejvax.structurebuilder.BuilderGameTests", "cz.dejvax.structurebuilder.GeneratorGameTests"], "fabric-client-gametest": ["cz.dejvax.structurebuilder.VisualEditorClientTest", "cz.dejvax.structurebuilder.UpdaterClientTest"] },
+  "entrypoints": { "fabric-gametest": ["cz.dejvax.structurebuilder.BuilderGameTests", "cz.dejvax.structurebuilder.GeneratorGameTests"], "fabric-client-gametest": ["cz.dejvax.structurebuilder.EasyBuildingClientTest", "cz.dejvax.structurebuilder.VisualEditorClientTest", "cz.dejvax.structurebuilder.UpdaterClientTest"] },
   "depends": { "dejvax_structure_builder": "*", "fabric-gametest-api-v1": "*" }
 }

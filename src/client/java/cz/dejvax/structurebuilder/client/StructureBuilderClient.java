@@ -31,18 +31,27 @@ public final class StructureBuilderClient implements ClientModInitializer {
     public static String editorError="",pickMode="";
     private static List<CompoundTag> entries = List.of();
     private KeyMapping open;
+    public static KeyMapping rotateKey,leftKey,rightKey,forwardKey,backKey,upKey,downKey,confirmKey,cancelKey;
 
     @Override public void onInitializeClient() {
         ClientUpdateChecker.initialize();
         TexturedPreview.initialize();
         open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dejvax_structure_builder.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_B,
                 KeyMapping.Category.register(Identifier.fromNamespaceAndPath("dejvax_structure_builder", "builder"))));
+        var category=open.getCategory();
+        rotateKey=key("rotate",InputConstants.KEY_R,category);leftKey=key("left",InputConstants.KEY_LEFT,category);rightKey=key("right",InputConstants.KEY_RIGHT,category);
+        forwardKey=key("forward",InputConstants.KEY_UP,category);backKey=key("back",InputConstants.KEY_DOWN,category);upKey=key("up",InputConstants.KEY_PAGEUP,category);downKey=key("down",InputConstants.KEY_PAGEDOWN,category);
+        confirmKey=key("confirm",InputConstants.KEY_RETURN,category);cancelKey=key("cancel",InputConstants.KEY_BACKSPACE,category);
         ClientPlayNetworking.registerGlobalReceiver(ViewPayload.TYPE, (payload, context) -> context.client().execute(() -> receive(payload.data())));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { preview = null; generatedPreview=false; selectedVariant=0; entries = List.of(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { preview = null; generatedPreview=false; selectedVariant=0; entries = List.of();pickMode="";EasyBuildScreen.reset();EditorNavigation.reset(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (open.consumeClick()) if (client.player != null && client.gui.screen() == null) {
-                request("home");
+                if(EasyBuildScreen.active){if(!pickMode.isEmpty())EasyBuildScreen.returnToDraft();else EasyBuildScreen.controls();}else request("home");
             }
+            boolean world=client.player!=null&&client.gui.screen()==null&&preview!=null&&pickMode.isEmpty();
+            consume(rotateKey,world,"rotate");consume(leftKey,world,"move -1 0 0");consume(rightKey,world,"move 1 0 0");consume(forwardKey,world,"move 0 0 -1");consume(backKey,world,"move 0 0 1");consume(upKey,world,"move 0 1 0");consume(downKey,world,"move 0 -1 0");
+            while(confirmKey.consumeClick())if(world)EasyBuildScreen.confirm();
+            while(cancelKey.consumeClick())if(client.gui.screen()==null&&(preview!=null||!pickMode.isEmpty())){EasyBuildScreen.active=false;EasyBuildScreen.awaitingPreview=false;request("cancel");}
         });
         LevelRenderEvents.BEFORE_GIZMOS.register(context -> {
             Preview snapshot = preview;
@@ -66,9 +75,9 @@ public final class StructureBuilderClient implements ClientModInitializer {
     private static void receive(CompoundTag tag) {
         Minecraft client = Minecraft.getInstance();
         switch (tag.getStringOr("type", "")) {
-            case "home" -> {pickMode=tag.getStringOr("picking","");client.gui.setScreen(new EditorScreens.Home(tag));}
+            case "home" -> {pickMode=tag.getStringOr("picking","");EditorNavigation.reset();client.gui.setScreen(new EditorScreens.Home(tag));}
             case "history" -> client.gui.setScreen(new EditorScreens.History(tag));
-            case "error" -> editorError=tag.getStringOr("text","");
+            case "error" -> {editorError=tag.getStringOr("text","");EasyBuildScreen.afterError();}
             case "picking" -> {pickMode=tag.getStringOr("mode","");client.gui.setScreen(null);}
             case "generator" -> client.gui.setScreen(new GeneratorScreen(tag));
             case "catalog" -> {
@@ -96,8 +105,9 @@ public final class StructureBuilderClient implements ClientModInitializer {
             case "ready" -> {
                 Preview old = preview;
                 if (old != null && old.token.equals(tag.getStringOr("token", ""))) preview = new Preview(old.id, old.token, old.dimension, old.min, old.max, old.mode, old.rotation, old.changes, old.blockers, old.expires, old.voxels, true);
+                if(preview!=null&&preview.ready())EasyBuildScreen.afterReady();
             }
-            case "controls" -> {pickMode=""; if (preview != null) client.gui.setScreen(new BuilderScreens.Controls()); }
+            case "controls" -> {pickMode=""; if (preview != null){if(EasyBuildScreen.active)EasyBuildScreen.controls();else client.gui.setScreen(new BuilderScreens.Controls());} }
             case "clear" -> preview = null;
             default -> { }
         }
@@ -109,4 +119,6 @@ public final class StructureBuilderClient implements ClientModInitializer {
         ClientPlayNetworking.send(new cz.dejvax.structurebuilder.net.EditorAction(split<0?operation:operation.substring(0,split),split<0?"":operation.substring(split+1)));
     }
     public static Component tr(String key, Object... args) { return Component.translatable("ui.dejvax_structure_builder." + key, args); }
+    private static KeyMapping key(String name,int code,KeyMapping.Category category){return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dejvax_structure_builder."+name,InputConstants.Type.KEYBOARD,code,category));}
+    private static void consume(KeyMapping key,boolean active,String action){while(key.consumeClick())if(active)request(action);}
 }
